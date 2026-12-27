@@ -692,16 +692,22 @@ final class ExploreGalleryArtwork {
                     circle, model: model, pixelSize: pixelSize, aspectRatio: aspectRatio, circleKey: circleKey
                 )
             }
-            guard !Task.isCancelled, let self, self.requestedKey == key else { return }
+            guard !Task.isCancelled, let self, self.requestedKey == key else {
+                ImageObservations.shared.count(.circleArtwork, .offscreen)
+                return
+            }
+            if prefetch != nil { ImageObservations.shared.count(.circleArtwork, .prefetch) }
             self.loadTask = nil
             if let decoded {
                 model.storeDecodedCover(decoded, forKey: key)
                 // The booth picture stands in for an item list that did not
                 // load. It does not replace a cover that is already shown.
                 if decoded.mayReplace(self.displayedSource, for: circle) {
+                    ImageObservations.shared.count(.circleArtwork, .visible)
                     self.show(decoded, circleKey: circleKey)
                 }
             } else if self.displayedImage == nil {
+                ImageObservations.shared.count(.circleArtwork, .blank)
                 self.showFailure(circleKey: circleKey)
             }
         }

@@ -2166,7 +2166,7 @@ private final class FeedStub {
     }
 
     var source: ExploreFeedSource {
-        ExploreFeedSource(generations: { self.generations }, enrichments: { self.enrichments })
+        ExploreFeedSource(generations: { self.generations }, enrichments: { (self.generation, self.enrichments) })
     }
 
     func store(_ enrichments: [Int: CatalogCircleEnrichment]) {

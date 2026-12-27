@@ -51,22 +51,50 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             Task { @MainActor in
                 // Remembers whether TestFlight or the App Store installed
                 // this binary, for Profile and for the next launch.
-                if await AppDistribution.resolve() == .appStore {
+                let channel = await AppDistribution.resolve()
+                if let channel {
+                    SentrySDK.configureScope { $0.setTag(value: channel.rawValue, key: "build_channel") }
+                }
+                if channel == .appStore {
                     TestBuildTools.applyRequests()
                 }
             }
         }
 
+        Telemetry.shared.configure()
         SentrySDK.start { options in
             options.dsn = "https://36a7d7a2a5e4f350eef0142c1ec297e0@o4508052459225088.ingest.us.sentry.io/4508052462305280"
-            options.tracesSampleRate = 0.5 // Sample 50% of transactions
+            options.tracesSampleRate = 0.5
+            // Keep launch and HTTP propagation. Reduce automatic actions
+            // where UIKit only supplies an anonymous container name.
+            options.tracesSampler = { context in
+                let trace = context.transactionContext
+                if trace.operation.hasPrefix("ui.action"),
+                   trace.name.contains("HostingController") || trace.name.hasPrefix("_Tt") {
+                    return 0.1
+                }
+                return nil
+            }
+            options.enableMetricKit = !UserDefaults.standard.bool(forKey: "cominavi.telemetry.disableMetricKit")
+            options.enableMetricKitRawPayload = false
             options.maxBreadcrumbs = 100
             options.enableAutoBreadcrumbTracking = true
             options.enableNetworkBreadcrumbs = true
             options.sendDefaultPii = false
             options.beforeSend = { DiagnosticURLs.redact(SharedPlanSyncDiagnostics.scrub($0)) }
-            options.beforeBreadcrumb = { DiagnosticURLs.redact($0) }
-            options.beforeSendSpan = { DiagnosticURLs.redact($0) }
+            #if COMINAVI_STAGING
+            options.environment = "staging"
+            #else
+            options.environment = "production"
+            #endif
+            options.tracePropagationTargets = [try! NSRegularExpression(pattern: FirstPartyRedirect.pattern)]
+            options.enableUserInteractionTracing = true
+            options.beforeBreadcrumb = { crumb in
+                guard crumb.category != "touch" else { return nil }
+                if crumb.category == "ui.lifecycle" { return nil }
+                return DiagnosticURLs.redact(crumb)
+            }
+            options.beforeSendSpan = { APIObservation.filter($0) }
             // Screenshot-triggered feedback stays disabled. The report screen uses an explicit Photos picker.
             #if DEBUG
             options.enabled = false
@@ -83,6 +111,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         // `layoutSublayers(of:)` of every view and queues a callback on each
         // layout pass, on the map's and the circle page's frames too.
         posthogConfig.surveys = false
+        posthogConfig.captureScreenViews = false
+        posthogConfig.captureElementInteractions = false
+        posthogConfig.setBeforeSend({ event in Telemetry.shared.annotate(event) })
         PostHogSDK.shared.setup(posthogConfig)
         #endif
 
@@ -114,8 +145,17 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
 
         AppTrack.syncIdentity(
             publicUserID: AppData.profileStore.profile?.id,
-            legacyUser: AppData.userState.user
+            restoring: AppData.restoringAnalyticsIdentity
         )
+        #if !DEBUG
+        SentrySDK.configureScope { scope in
+            #if COMINAVI_STAGING
+            scope.setTag(value: "staging", key: "build_channel")
+            #else
+            scope.setTag(value: AppDistribution.atLaunch?.rawValue ?? "unknown", key: "build_channel")
+            #endif
+        }
+        #endif
         UNUserNotificationCenter.current().delegate = self
         UNUserNotificationCenter.current().setNotificationCategories([SharedPlanPushEvent.category])
         // Entry reminders follow the event layer, so a corrected official
@@ -133,6 +173,10 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         return true
     }
 
+    func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
+        Telemetry.shared.record(.memory, .received)
+    }
+
     func application(
         _ application: UIApplication,
         didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
@@ -140,10 +184,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         Task {
             do {
                 try await CominaviServiceClient.shared.registerPushToken(deviceToken)
+                Telemetry.shared.record(.push, .registered)
                 await MainActor.run { PushTokenRegistration.isConfirmed = true }
             } catch CominaviServiceError.notLoggedIn {
+                Telemetry.shared.record(.push, .pending)
                 // The app asks again when it next comes to the foreground.
             } catch {
+                Telemetry.shared.record(.push, .failure(error))
                 #if DEBUG
                 print("ComiNavi push registration failed: \(error)")
                 #endif
@@ -155,6 +202,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ application: UIApplication,
         didFailToRegisterForRemoteNotificationsWithError error: Error
     ) {
+        Telemetry.shared.record(.push, .failed)
         #if DEBUG
         print("APNs registration failed: \(error)")
         #endif
@@ -169,8 +217,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let event = SharedPlanPushEvent.parse(response.notification.request.content.userInfo)
         else { return }
+        Telemetry.shared.record(.push, .opened, source: .push)
         await MainActor.run {
-            AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID))
+            AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID, source: .push))
         }
     }
 
@@ -182,6 +231,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
             SystemComiketNotificationScheduler.requestPrefix
         )
         let isRealtimeCircleUpdate = notification.request.content.userInfo["cominavi"] != nil
+        if notification.request.trigger is UNPushNotificationTrigger {
+            Telemetry.shared.record(.push, .received, source: .push)
+        }
         guard isLocalReminder || isRealtimeCircleUpdate else { return [] }
         // A routine change to a plan is silent; it must not cover the screen
         // of someone who is using the app.

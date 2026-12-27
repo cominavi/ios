@@ -309,13 +309,60 @@ enum RemoteImagePipeline {
         downloader: ImageDownloader? = nil
     ) async -> RetrieveImageResult? {
         let resource = KF.ImageResource(downloadURL: url, cacheKey: cacheKey)
-        return try? await KingfisherManager.shared.retrieveImage(
-            with: resource,
-            options: options(
-                for: category,
-                targetPixelSize: targetPixelSize,
-                downloader: downloader
+        let epoch = Telemetry.shared.accountEpoch
+        do {
+            let image = try await KingfisherManager.shared.retrieveImage(
+                with: resource,
+                options: options(
+                    for: category,
+                    targetPixelSize: targetPixelSize,
+                    downloader: downloader
+                )
             )
-        )
+            let source: ObservationField = switch image.cacheType {
+            case .memory: .memory
+            case .disk: .disk
+            case .none: .network
+            @unknown default: .empty
+            }
+            ImageObservations.shared.count(category, source, epoch: epoch)
+            return image
+        } catch {
+            let cancelled = Task.isCancelled || (error as? KingfisherError)?.isTaskCancelled == true
+            ImageObservations.shared.count(category, cancelled ? .cancelled : .failed, epoch: epoch)
+            return nil
+        }
+    }
+}
+
+/// Bounded counts only. Never store request keys, URLs, images or account IDs.
+final class ImageObservations: @unchecked Sendable {
+    static let shared = ImageObservations()
+    private let lock = NSLock()
+    private var batches: [RemoteImageCacheCategory: [ObservationField: Int]] = [:]
+
+    func count(_ category: RemoteImageCacheCategory, _ field: ObservationField, epoch: Int? = nil) {
+        guard Telemetry.shared.active else { return }
+        let ready = lock.withLock {
+            if let epoch, epoch != Telemetry.shared.accountEpoch { return false }
+            batches[category, default: [:]][field, default: 0] += 1
+            batches[category, default: [:]][.count, default: 0] += 1
+            return batches[category]?[.count] == 50
+        }
+        if ready { flush() }
+    }
+
+    func flush(discard: Bool = false) {
+        let snapshot = lock.withLock { defer { batches.removeAll() }; return batches }
+        guard !discard else { return }
+        for (category, var values) in snapshot {
+            let key: ObservationField = switch category {
+            case .shinagaki: .menu
+            case .circleArtwork: .artwork
+            case .profileImages: .profile
+            }
+            values[key] = 1
+            Telemetry.shared.record(.image, values[.failed] == nil ? .success : .degraded, values)
+        }
     }
 }

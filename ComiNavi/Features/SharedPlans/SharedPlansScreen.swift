@@ -148,63 +148,66 @@ struct SharedPlansScreen: View {
         NavigationStack(path: $navigationPath) {
             primaryPlanHome
                 .navigationDestination(for: SharedPlansRoute.self) { route in
-                    switch route {
-                    case let .plan(planID):
-                        planScreen(planID: planID, isPushed: true)
-                    case let .circle(planID, wcID):
-                        SharedPlanCircleScreen(
-                            model: model(planID),
-                            wcID: wcID,
-                            addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
-                            openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
-                        )
-                    case let .circleFocus(planID, wcID, focus):
-                        SharedPlanCircleScreen(
-                            model: model(planID),
-                            wcID: wcID,
-                            focus: focus,
-                            addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
-                            openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
-                        )
-                    case let .circlePage(page):
-                        CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
-                    case let .activity(planID):
-                        SharedPlanActivityScreen(model: model(planID))
-                    case let .unsent(planID):
-                        SharedPlanUnsentScreen(model: model(planID))
-                    case let .people(planID):
-                        SharedPlanPeopleScreen(
-                            model: model(planID),
-                            features: features,
-                            importCirclemsFavorites: isCirclemsLinked
-                                ? { presentedSheet = .favorites(planID: planID) }
-                                : nil,
-                            onArchived: { navigationPath.removeAll() }
-                        )
-                    case let .person(planID, userID):
-                        SharedPlanPersonScreen(
-                            model: model(planID),
-                            userID: userID,
-                            features: features,
-                            openOwes: { debtID in
-                                navigationPath.append(debtID.map { .owesBreakdown(planID: planID, debtID: $0) } ?? .owes(planID))
+                    Group {
+                        switch route {
+                        case let .plan(planID):
+                            planScreen(planID: planID, isPushed: true)
+                        case let .circle(planID, wcID):
+                            SharedPlanCircleScreen(
+                                model: model(planID),
+                                wcID: wcID,
+                                addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
+                                openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
+                            )
+                        case let .circleFocus(planID, wcID, focus):
+                            SharedPlanCircleScreen(
+                                model: model(planID),
+                                wcID: wcID,
+                                focus: focus,
+                                addItem: { presentedSheet = .addItem(planID: planID, wcID: $0) },
+                                openCirclePage: { openCirclePage(planID: planID, wcID: $0) }
+                            )
+                        case let .circlePage(page):
+                            CircleDetailView(circle: page.circle, dataSource: page.dataSource, showsSharedPlans: false)
+                        case let .activity(planID):
+                            SharedPlanActivityScreen(model: model(planID))
+                        case let .unsent(planID):
+                            SharedPlanUnsentScreen(model: model(planID))
+                        case let .people(planID):
+                            SharedPlanPeopleScreen(
+                                model: model(planID),
+                                features: features,
+                                importCirclemsFavorites: isCirclemsLinked
+                                    ? { presentedSheet = .favorites(planID: planID) }
+                                    : nil,
+                                onArchived: { navigationPath.removeAll() }
+                            )
+                        case let .person(planID, userID):
+                            SharedPlanPersonScreen(
+                                model: model(planID),
+                                userID: userID,
+                                features: features,
+                                openOwes: { debtID in
+                                    navigationPath.append(debtID.map { .owesBreakdown(planID: planID, debtID: $0) } ?? .owes(planID))
+                                }
+                            ) { wcID in
+                                navigationPath.append(.circle(planID: planID, wcID: wcID))
                             }
-                        ) { wcID in
-                            navigationPath.append(.circle(planID: planID, wcID: wcID))
+                        case let .removedPeople(planID):
+                            SharedPlanRemovedPeopleScreen(model: model(planID), features: features)
+                        case let .invite(planID):
+                            SharedPlanInviteScreen(model: model(planID), features: features)
+                        case .archivedPlans:
+                            SharedPlanArchivedPlansScreen(store: store)
+                        case let .owes(planID):
+                            SharedPlanOwesScreen(model: model(planID))
+                        case let .owesBreakdown(planID, debtID):
+                            SharedPlanOwesBreakdownScreen(model: model(planID), debtID: debtID)
+                        case let .unpriced(planID):
+                            SharedPlanUnpricedScreen(model: model(planID))
                         }
-                    case let .removedPeople(planID):
-                        SharedPlanRemovedPeopleScreen(model: model(planID), features: features)
-                    case let .invite(planID):
-                        SharedPlanInviteScreen(model: model(planID), features: features)
-                    case .archivedPlans:
-                        SharedPlanArchivedPlansScreen(store: store)
-                    case let .owes(planID):
-                        SharedPlanOwesScreen(model: model(planID))
-                    case let .owesBreakdown(planID, debtID):
-                        SharedPlanOwesBreakdownScreen(model: model(planID), debtID: debtID)
-                    case let .unpriced(planID):
-                        SharedPlanUnpricedScreen(model: model(planID))
                     }
+                    .trackPage(route.screen, instance: route.hashValue)
                 }
         }
         .alert(
@@ -229,40 +232,43 @@ struct SharedPlansScreen: View {
             .accessibilityIdentifier("shared-plan-rename-save")
         }
         .sheet(item: $presentedSheet, onDismiss: completeQueuedSheetTransition) { sheet in
-            switch sheet {
-            case .create(let comiketNo):
-                SharedPlanNewPlanSheet(
-                    store: store,
-                    comiketNo: comiketNo,
-                    catalogDataSource: catalogDataSource,
-                    onCreated: selectPrimaryPlan
-                )
-            case .join:
-                // Signing in waits until this sheet has gone.
-                SharedPlanJoinSheet(source: .paste) {
-                    requestsSignInAfterDismissal = true
-                }
-            case let .addItem(planID, wcID):
-                SharedPlanAddItemSheet(model: model(planID), wcID: wcID)
-            case let .addCircles(planID, start):
-                SharedPlanAddCirclesSheet(
-                    model: model(planID),
-                    start: start,
-                    importCirclemsFavorites: isCirclemsLinked
-                        ? { presentedSheet = .favorites(planID: planID) }
-                        : nil
-                )
-            case .favorites(let planID):
-                if let plan = store.plans.first(where: { $0.id == planID }) {
-                    SharedPlanFavoriteImportScreen(
+            Group {
+                switch sheet {
+                case .create(let comiketNo):
+                    SharedPlanNewPlanSheet(
                         store: store,
-                        previewService: favoriteImportService,
-                        planID: plan.id,
-                        eventNumber: plan.comiketNo,
-                        features: features
+                        comiketNo: comiketNo,
+                        catalogDataSource: catalogDataSource,
+                        onCreated: selectPrimaryPlan
                     )
+                case .join:
+                    // Signing in waits until this sheet has gone.
+                    SharedPlanJoinSheet(source: .paste) {
+                        requestsSignInAfterDismissal = true
+                    }
+                case let .addItem(planID, wcID):
+                    SharedPlanAddItemSheet(model: model(planID), wcID: wcID)
+                case let .addCircles(planID, start):
+                    SharedPlanAddCirclesSheet(
+                        model: model(planID),
+                        start: start,
+                        importCirclemsFavorites: isCirclemsLinked
+                            ? { presentedSheet = .favorites(planID: planID) }
+                            : nil
+                    )
+                case .favorites(let planID):
+                    if let plan = store.plans.first(where: { $0.id == planID }) {
+                        SharedPlanFavoriteImportScreen(
+                            store: store,
+                            previewService: favoriteImportService,
+                            planID: plan.id,
+                            eventNumber: plan.comiketNo,
+                            features: features
+                        )
+                    }
                 }
             }
+            .trackPage(sheet.screen, .sheet)
         }
         .task(id: primaryPreferenceKey) {
             hasLoadedPrimaryPreference = false
@@ -561,6 +567,7 @@ struct SharedPlansScreen: View {
                 .navigationBarTitleDisplayMode(.inline)
         } else if let primaryPlan {
             planScreen(planID: primaryPlan.id)
+                .trackPage(.plan, .root, instance: primaryPlan.id.hashValue)
                 .id(primaryPlan.id)
         } else if allActivePlans.isEmpty, currentUserID != nil, store.planListUnavailable {
             // The list is unknown, not empty: never offer a first plan to
@@ -730,8 +737,9 @@ struct SharedPlansScreen: View {
             }
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
-        case let .event(planID, eventID):
-            eventOpening = Task { await openEvent(planID: planID, eventID: eventID) }
+        case let .event(planID, eventID, source):
+            Telemetry.shared.record(.push, .routed, source: source)
+            eventOpening = Task { await openEvent(planID: planID, eventID: eventID, source: source) }
         case let .toBuy(planID):
             model(planID).requestedLens = .toBuy
         case .plan:
@@ -759,6 +767,11 @@ struct SharedPlansScreen: View {
             // The store fetches the list again after a Join until it
             // arrives, and the plan opens then.
             if result == .unknown, case .plan(_, _?) = request { return }
+            if let source = request.notificationSource {
+                Telemetry.shared.record(.push, .unavailable, source: source)
+            } else {
+                Telemetry.shared.record(.deepLink, .unavailable)
+            }
             pendingRequest = nil
             AppToast.showError(message, subtitle: nil)
         }
@@ -766,7 +779,8 @@ struct SharedPlansScreen: View {
 
     /// Opens a notification's circle, item or question once the plan and
     /// the inbox have it, unless the person has gone somewhere else by then.
-    private func openEvent(planID: String, eventID: String) async {
+    private func openEvent(planID: String, eventID: String, source: NotificationSource) async {
+        let trace = Workflow(.push, source: source)
         let path = navigationPath
         var isStillHere: Bool {
             !Task.isCancelled && navigationPath == path
@@ -775,7 +789,7 @@ struct SharedPlansScreen: View {
         let model = model(planID)
         if model.board == nil { await model.load() }
         if !store.notifications.contains(where: { $0.id == eventID }) {
-            try? await store.refreshNotifications(limit: 50)
+            try? await Workflow.$current.withValue(trace) { try await store.refreshNotifications(limit: 50) }
         }
         // The catalog can open during that request, and the board then waits
         // for its first lookup.
@@ -796,8 +810,12 @@ struct SharedPlansScreen: View {
                   planID: planID,
                   board: board
               )
-        else { return }
+        else {
+            trace.finish(isStillHere ? .unavailable : .cancelled)
+            return
+        }
         navigationPath.append(route)
+        trace.finish(.ready)
     }
 
     private func completeQueuedSheetTransition() {
@@ -824,4 +842,32 @@ struct SharedPlansScreen: View {
         store.plans.filter { $0.lifecycle == .active }
     }
 
+}
+
+private extension SharedPlansRoute {
+    var screen: ProductScreen? {
+        switch self {
+        case .plan: .plan
+        case .circle, .circleFocus: .planCircle
+        case .circlePage: nil // CircleDetailView owns this transition.
+        case .activity: .activity
+        case .unsent: .unsent
+        case .people, .person, .removedPeople: .people
+        case .invite: .invite
+        case .archivedPlans: .archived
+        case .owes, .owesBreakdown, .unpriced: .settlement
+        }
+    }
+}
+
+private extension SharedPlansSheet {
+    var screen: ProductScreen {
+        switch self {
+        case .create: .create
+        case .join: .join
+        case .addItem: .item
+        case .addCircles: .addCircles
+        case .favorites: .importFavorites
+        }
+    }
 }

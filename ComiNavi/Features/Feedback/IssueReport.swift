@@ -115,13 +115,14 @@ enum IssueReportScreenshotProcessor {
 @MainActor
 struct SentryIssueReporter: IssueReportSubmitting {
     func submit(_ submission: IssueReportSubmission) throws -> String {
+        let flow = Workflow(.feedback)
+        defer { flow.finish(.failed) }
         guard SentrySDK.isEnabled else {
             throw IssueReportError.unavailable
         }
 
         let context = submission.context
         var breadcrumbData: [String: Any] = [
-            "installation_id": context.installationID,
             "catalog_mode": context.catalogMode,
             "screenshot_attached": submission.screenshotPNGData != nil,
         ]
@@ -130,9 +131,11 @@ struct SentryIssueReporter: IssueReportSubmitting {
         breadcrumb.type = "user"
         breadcrumb.message = "User submitted an in-app issue report"
         breadcrumb.data = breadcrumbData
-        SentrySDK.addBreadcrumb(breadcrumb)
+        let previous = Telemetry.shared.current.entry.rawValue
 
         let eventID = SentrySDK.capture(message: "User-submitted issue report") { scope in
+            scope.addBreadcrumb(breadcrumb)
+            scope.setTag(value: previous, key: "feedback.origin_screen")
             if let publicUserID = context.publicUserID {
                 let user = Sentry.User(userId: publicUserID)
                 user.name = context.displayName
@@ -180,6 +183,7 @@ struct SentryIssueReporter: IssueReportSubmitting {
                 attachments: submission.screenshotPNGData.map { [$0] }
             )
         )
+        flow.finish(.queued)
         return eventID.sentryIdString
     }
 }

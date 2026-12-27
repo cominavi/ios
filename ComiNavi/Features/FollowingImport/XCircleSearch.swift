@@ -305,6 +305,8 @@ final class XCircleSearch {
     }
 
     private func performSearch(userName: String) async {
+        let trace = Workflow(.following)
+        trace.phase("import.catalog")
         defer {
             isSearching = false
             searchingUserName = nil
@@ -321,26 +323,32 @@ final class XCircleSearch {
             let handleIndex = Task.detached(priority: .userInitiated) {
                 FollowingCircleHandleIndex(circles: catalogCircles, extensions: catalogExtensions)
             }
-            let payload = try await client.importFollowings(
-                twitterUserName: userName,
-                onProgress: { [weak self] update in
-                    let index = await handleIndex.value
-                    let matches = await Task.detached(priority: .userInitiated) {
-                        index.match(accounts: update.followings)
-                    }.value
-                    await self?.updateProgress(
-                        update,
-                        matchedCircles: matches.map(\.circle),
-                        extensionsByCircleID: extensionsByCircleID
-                    )
-                }
-            )
+            trace.phase("import.first_response")
+            let payload = try await Workflow.$current.withValue(trace) {
+                try await client.importFollowings(
+                    twitterUserName: userName,
+                    onProgress: { [weak self] update in
+                        trace.milestone("import.stream")
+                        let index = await handleIndex.value
+                        let matches = await Task.detached(priority: .userInitiated) {
+                            index.match(accounts: update.followings)
+                        }.value
+                        await self?.updateProgress(
+                            update,
+                            matchedCircles: matches.map(\.circle),
+                            extensionsByCircleID: extensionsByCircleID
+                        )
+                    }
+                )
+            }
             try Task.checkCancellation()
+            trace.phase("import.match")
             let index = await handleIndex.value
             let matches = await Task.detached(priority: .userInitiated) {
                 index.match(accounts: payload.followings)
             }.value
             let matchedIDs = Set(matches.map(\.publicCircleID))
+            trace.phase("import.persist")
             progress.accountsChecked = payload.followings.count
             let sources = matches.map { match in
                 ImportedCircleSource(
@@ -380,12 +388,23 @@ final class XCircleSearch {
                 favoriteIDs: favoriteIDs
             )
             progress.circlesFound = self.matches.count
+            trace.finish(self.matches.isEmpty ? .empty : .success, [.results: self.matches.count])
         } catch is CancellationError {
+            trace.finish(.cancelled)
             // Stopped: the earlier results stay.
         } catch let error as URLError where error.code == .cancelled {
+            trace.finish(.cancelled)
             // Stopped while the request was open.
         } catch {
             let issue = XCircleSearchIssue(error)
+            switch issue {
+            case .notSignedIn: trace.finish(.expired)
+            case .offline: trace.finish(.offline)
+            case .rateLimited: trace.finish(.cooldown)
+            case .tooManyFollows: trace.finish(.limit)
+            case .didNotFinish: trace.finish(error is DecodingError ? .decoding : .upstream)
+            case .notSaved: trace.finish(.failed)
+            }
             if case .rateLimited(let until) = issue { rateLimitedUntil = until }
             self.issue = issue
         }
@@ -443,7 +462,9 @@ final class XCircleSearch {
                     addedBookmarks: result.added
                 )
                 setAddedFromSearch(state?.importedAt)
+                Telemetry.shared.record(.write, .queued, [.count: result.added.count])
             } catch {
+                Telemetry.shared.record(.write, .failure(error))
                 issue = .notSaved
             }
         }
@@ -469,11 +490,13 @@ final class XCircleSearch {
             }
             do {
                 try await dataSource.userPlanStore.upsert(restored + removed)
+                Telemetry.shared.record(.undo, .queued)
                 lastAdded = nil
                 setAddedFromSearch(nil)
                 await refreshFavorites()
                 scheduleBookmarkSync()
             } catch {
+                Telemetry.shared.record(.undo, .failure(error))
                 issue = .notSaved
             }
         }

@@ -108,6 +108,7 @@ struct CircleDetailView: View {
                     dataSource: dataSource,
                     favoriteColorLabelStore: favoriteColorLabelStore
                 )
+                .trackPage(.tag)
             }
             // From SwiftUI, so the sheet keeps the system's glass.
             .sheet(item: Bindable(screenModel).confidencePost) { post in
@@ -117,6 +118,7 @@ struct CircleDetailView: View {
             isShowingDataSources: Bindable(screenModel).isShowingDataSources,
             isShowingSignIn: Bindable(screenModel).isShowingSignIn
         )
+        .trackPage(.circle, instance: circle.id)
         .onChange(of: navigationSubtitle, initial: true) { _, subtitle in
             screenModel.subtitle = subtitle
         }
@@ -459,6 +461,7 @@ struct CircleDetailView: View {
     }
 
     private func loadCircleDetails(includePlan: Bool) async {
+        let trace = includePlan ? Workflow(.detail) : nil
         let loadedDetails = await withTaskGroup(
             of: (Int, CatalogCircleDetails).self,
             returning: [Int: CatalogCircleDetails].self
@@ -494,6 +497,7 @@ struct CircleDetailView: View {
                     tags: enrichments.flatMap(\.tags)
                 )
         )
+        trace?.finish(.ready, [.menu: loadedLists.count, .count: enrichments.count])
         guard includePlan else { return }
         await planModel.load(publicCircleIDsByCatalogID: loadedDetails.reduce(into: [:]) {
             if let publicCircleID = $1.value.extensionRecord?.WCId {

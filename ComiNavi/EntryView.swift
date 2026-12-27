@@ -30,6 +30,7 @@ struct EntryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SharedLocationClipboardImporter.enabledDefaultsKey)
     private var automaticallyReadsSharedLocations = false
+    @State private var pages = PageTracker()
     @State private var catalogLibrary = AppData.catalogLibrary
     @State private var sharedLocationInbox = AppData.sharedLocationInbox
     @State private var invitationInbox = AppData.sharedPlanInvitationInbox
@@ -78,11 +79,43 @@ struct EntryView: View {
         return verifiedProfileID == nil
     }
 
+    private var rootPage: PageContext {
+        if accountDeletionPending { return .init(screen: .deletion, tab: nil) }
+        if shouldShowSignIn { return .init(screen: .signIn, tab: nil) }
+        let screen: ProductScreen
+        switch selectedTab {
+        case .map, .explore:
+            if catalogLibrary.dataSource?.readiness == .ready {
+                screen = selectedTab == .map ? .map : .explore
+            } else if case .failed = catalogLibrary.phase {
+                screen = .recovery
+            } else { screen = .setup }
+        case .plans: screen = .plans
+        case .profile: screen = .profile
+        }
+        return .init(screen: screen, tab: selectedTab)
+    }
+
     var body: some View {
+        trackedContent
+            .environment(\.pageTracker, pages)
+            .onChange(of: rootPage, initial: true) { _, page in
+                pages.select(page.screen, tab: page.tab)
+            }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .background { ImageObservations.shared.flush() }
+                pages.activate(phase == .active)
+                if phase == .active { AppTrack.resume() }
+            }
+            .onDisappear { pages.activate(false) }
+    }
+
+    private var trackedContent: some View {
         appContent
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .onAppear(perform: applyUITestingInitialTab)
             .onOpenURL { url in
+                Telemetry.shared.record(.deepLink, .received)
                 if GoogleSignInIDTokenProvider.handle(url) {
                     return
                 } else if receiveAppleSpecialEntry(url) {
@@ -92,9 +125,11 @@ struct EntryView: View {
                 } else if AppData.receiveCirclemsAuthorizationCallback(url) {
                     return
                 } else if invitationInbox.receive(url: url) {
+                    Telemetry.shared.record(.deepLink, .routed, [.invitation: 1])
                     presentInvitationWhenClear()
                 } else {
                     sharedLocationInbox.receive(url: url)
+                    Telemetry.shared.record(.deepLink, sharedLocationInbox.pending == nil ? .invalid : .routed, [.location: 1])
                 }
             }
             .task {
@@ -254,6 +289,7 @@ struct EntryView: View {
                 SharedPlanJoinSheet(source: .link) {
                     selectedTab = .profile
                 }
+                .trackPage(.join, .sheet)
             }
             .confirmationDialog(
                 "Log out and reset ComiNavi?",

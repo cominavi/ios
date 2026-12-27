@@ -104,8 +104,8 @@ protocol CominaviCatalogRequestAuthorizing: Sendable {
 }
 
 protocol CominaviCatalogDownloadTransporting: Sendable {
-    func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse)
-    func response(for request: URLRequest) async throws -> HTTPURLResponse
+    func download(for request: URLRequest, retryCount: Int) async throws -> (URL, HTTPURLResponse)
+    func response(for request: URLRequest, retryCount: Int) async throws -> HTTPURLResponse
 }
 
 struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransporting {
@@ -115,16 +115,20 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
         self.session = session
     }
 
-    func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
-        let (url, response) = try await session.download(for: request)
+    func download(for request: URLRequest, retryCount: Int) async throws -> (URL, HTTPURLResponse) {
+        let (url, response) = try await APIObservation.send(request, retryCount: retryCount) {
+            try await session.download(for: $0, delegate: FirstPartyRedirect.shared)
+        }
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }
         return (url, response)
     }
 
-    func response(for request: URLRequest) async throws -> HTTPURLResponse {
-        let (_, response) = try await session.data(for: request)
+    func response(for request: URLRequest, retryCount: Int) async throws -> HTTPURLResponse {
+        let (_, response) = try await APIObservation.send(request, retryCount: retryCount) {
+            try await session.data(for: $0, delegate: FirstPartyRedirect.shared)
+        }
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }
@@ -491,6 +495,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             .appendingPathComponent("\(catalog.artifact.sha256).partial")
         let checkpointURL = partialURL.appendingPathExtension("json")
 
+        let trace = Workflow(.download, [.bytes: Int(clamping: catalog.artifact.bytes),
+                                         .visible: purpose == .update ? 0 : 1])
+        trace.phase("catalog.cache_validation")
         do {
             if purpose == .freshDownload {
                 try removeCatalogDirectory(directory)
@@ -519,6 +526,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     if purpose != .update {
                         try? garbageCollect(in: directory, keeping: destinationURL)
                     }
+                    trace.finish(.ready, [.cached: 1])
                     return CominaviInstalledCatalog(
                         catalog: catalog,
                         url: destinationURL,
@@ -540,14 +548,18 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     partialURL: partialURL,
                     catalog: catalog
                 )
-                try await download(
-                    catalog,
-                    partialURL: partialURL,
-                    checkpointURL: checkpointURL,
-                    checkpoint: &checkpoint,
-                    progress: progress
-                )
+                trace.phase("catalog.download")
+                try await Workflow.$current.withValue(trace) {
+                    try await download(
+                        catalog,
+                        partialURL: partialURL,
+                        checkpointURL: checkpointURL,
+                        checkpoint: &checkpoint,
+                        progress: progress
+                    )
+                }
                 do {
+                    trace.phase("catalog.validate")
                     try await validateDatabase(at: partialURL, catalog: catalog)
                     break
                 } catch is CancellationError {
@@ -559,8 +571,10 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     try discardPartial(partialURL, checkpointURL: checkpointURL)
                     guard !didRetryInvalidCompletedArtifact else { throw error }
                     didRetryInvalidCompletedArtifact = true
+                    trace.set(.retries, 1)
                 }
             }
+            trace.phase("catalog.install")
             try await installDatabase(from: partialURL, to: destinationURL)
             // The partial passed the full check above and the copy is local, so
             // stamp the installed file as verified without hashing it again.
@@ -578,16 +592,20 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             if purpose != .update {
                 try? garbageCollect(in: directory, keeping: destinationURL)
             }
+            trace.finish(.ready, [.cached: 0])
             return CominaviInstalledCatalog(
                 catalog: catalog,
                 url: destinationURL,
                 isCurrentVersion: true
             )
         } catch is CancellationError {
+            trace.finish(.cancelled)
             throw CancellationError()
         } catch {
+            defer { trace.finish(.failure(error)) }
             guard purpose == .open else { throw error }
             if let fallback = try? await validatedFallback(in: directory) {
+                trace.finish(.degraded, [.fallback: 1])
                 return CominaviInstalledCatalog(
                     catalog: fallback.catalog,
                     url: fallback.url,
@@ -633,6 +651,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
     ) async throws {
         var invalidatedAccessToken: String?
         var transientFailures = 0
+        var previousStart: Int64?
+        var rangeRetries = 0
+        var headAttempts = 0
         var authorizationRecoveries = 0
         var lastProgressTime = ContinuousClock.now
         var lastProgressBytes = checkpoint.currentLength
@@ -657,8 +678,10 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             invalidatedAccessToken = nil
 
             do {
+                rangeRetries = previousStart == start ? rangeRetries + 1 : 0
+                previousStart = start
                 let (temporaryURL, response) = try await transport.download(
-                    for: authorized.request
+                    for: authorized.request, retryCount: rangeRetries
                 )
                 defer { try? fileManager.removeItem(at: temporaryURL) }
                 let disposition = try disposition(
@@ -676,8 +699,9 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     invalidatedAccessToken = authorized.accessToken
                     continue
                 case .rangeUnsatisfied:
+                    headAttempts += 1
                     try await resolveUnsatisfiedRange(
-                        catalog,
+                        catalog, retryCount: headAttempts - 1,
                         checkpoint: &checkpoint,
                         partialURL: partialURL,
                         checkpointURL: checkpointURL,
@@ -788,7 +812,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
     }
 
     private func resolveUnsatisfiedRange(
-        _ catalog: CominaviCatalog,
+        _ catalog: CominaviCatalog, retryCount: Int,
         checkpoint: inout Checkpoint,
         partialURL: URL,
         checkpointURL: URL,
@@ -801,7 +825,7 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
             headers: ["Accept": CominaviCatalog.contentType],
             invalidatedAccessToken: invalidatedAccessToken
         )
-        let response = try await transport.response(for: authorized.request)
+        let response = try await transport.response(for: authorized.request, retryCount: retryCount)
         if response.statusCode == 401 {
             guard authorizationRecoveries < 1 else {
                 throw CominaviCatalogError.httpStatus(401)

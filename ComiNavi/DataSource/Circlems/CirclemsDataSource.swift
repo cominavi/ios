@@ -1319,13 +1319,20 @@ final class CirclemsDataSource {
         try? await realtimeStore?.refresh(
             eventNumber: Int(comiketId) ?? 0,
             expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256,
-            behavior: .staleWhileRevalidate
+            behavior: .staleWhileRevalidate, foreground: true
         )
     }
 
     /// - Parameter refreshesFeed: False reads only what is stored and never
     ///   starts a request.
     func getCircleEnrichments(refreshesFeed: Bool = true) async -> [Int: CatalogCircleEnrichment] {
+        await circleEnrichmentSnapshot(refreshesFeed: refreshesFeed).values
+    }
+
+    func circleEnrichmentSnapshot(
+        refreshesFeed: Bool
+    ) async -> (generation: Int, values: [Int: CatalogCircleEnrichment]) {
+        var generation = 0
         let extensions = await getCircleExtensions()
         // A catalog has about 30,000 circles: the dictionaries of all of
         // them are made off the main thread.
@@ -1342,14 +1349,13 @@ final class CirclemsDataSource {
                     behavior: .staleWhileRevalidate
                 )
             }
-            let hasRealtimeSnapshot = await realtimeStore.hasStoredSnapshot(
-                eventNumber: eventNumber
-            )
-            let realtimeByPublicID = await realtimeStore.enrichments(
+            let snapshot = await realtimeStore.enrichmentSnapshot(
                 eventNumber: eventNumber,
                 expectedTagCatalogPayloadSHA256: tagCatalogPayloadSHA256
             )
-            if hasRealtimeSnapshot {
+            generation = snapshot.generation
+            let realtimeByPublicID = snapshot.values
+            if generation > 0 {
                 let ocrByPostID = await enrichmentStore?.ocrSearchTexts() ?? [:]
                 result = await Task.detached(priority: .userInitiated) {
                     var authoritative: [Int: CatalogCircleEnrichment] = [:]
@@ -1381,10 +1387,9 @@ final class CirclemsDataSource {
             )) ?? [:]
         }
         #if DEBUG
-            return await ScenarioEnrichment.decorate(result, comiketNumber: Int(comiketId) ?? 0)
-        #else
-            return result
+            result = await ScenarioEnrichment.decorate(result, comiketNumber: Int(comiketId) ?? 0)
         #endif
+        return (generation, result)
     }
 
     func getDemoCircle() -> CirclemsDataSchema.ComiketCircleWC! {

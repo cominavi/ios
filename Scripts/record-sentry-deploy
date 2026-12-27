@@ -1,0 +1,20 @@
+#!/bin/bash
+# Only run AFTER the distribution channel confirms availability.
+set -euo pipefail
+case "$#" in 3) ;; *) echo "usage: Scripts/record-sentry-deploy app-bundle git-sha production|testflight|staging" >&2; exit 2;; esac
+case "$3" in production|testflight|staging) ;; *) exit 2;; esac
+plist="$1/Info.plist"
+sha=$(git rev-parse --verify "$2^{commit}")
+read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$plist"; }
+bundle=$(read_key CFBundleIdentifier)
+case "$bundle/$3" in llc.mikunet.cominavi/production|llc.mikunet.cominavi/testflight|llc.mikunet.cominavi.staging/staging) ;; *) exit 2;; esac
+release="cominavi/$bundle@$(read_key CFBundleShortVersionString)+$(read_key CFBundleVersion)"
+record() {
+    case "${SENTRY_DEPLOY_MODE:-dry-run}" in
+        dry-run) sentry release "$@" --dry-run ;;
+        confirmed) sentry release "$@" ;;
+        *) exit 2 ;;
+    esac
+}
+record create "$release" --project cominavi --ref "$sha" --url "https://github.com/cominavi/ios/commit/$sha" --finalize
+record deploy "$release" "$3"

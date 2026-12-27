@@ -764,16 +764,28 @@ actor CominaviServiceClient:
     /// yielding, so an older provider/refresh/profile response can never
     /// restore credentials after logout or a newer transition.
     private var authenticationGeneration: UInt64 = 0
+
+    // A local reference only. A profile refresh can outlive both the view
+    // and the session that started it. Matching an ID alone would also
+    // accept a later sign-in to the same account.
+    private weak var sessionSignIn: Workflow?
+
+    func confirmsSignIn(_ attempt: Workflow, userID: String?) -> Bool {
+        guard let userID, sessionSignIn === attempt,
+              !requiresExplicitAuthentication, pendingLogout == nil, !accountDeletionIsPending
+        else { return false }
+        return session?.user?.id == userID && boundPublicUserID == userID
+    }
     private var refreshTask: Task<CominaviAuthenticationSession, Error>?
     private var refreshTaskToken: String?
 
     init(
         baseURL: URL = URL(string: "https://cominavi.net")!,
         transport: @escaping Transport = { request in
-            try await URLSession.shared.data(for: request)
+            try await URLSession.shared.data(for: request, delegate: FirstPartyRedirect.shared)
         },
         streamingTransport: @escaping StreamingTransport = { request in
-            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: FirstPartyRedirect.shared)
             let stream = AsyncThrowingStream<UInt8, Error> { continuation in
                 let task = Task {
                     do {
@@ -1227,7 +1239,7 @@ actor CominaviServiceClient:
                 invalidatedAccessToken: currentSession.accessToken
             )
             result = try await followingImportStreamResponse(
-                userName: userName,
+                userName: userName, retry: true,
                 accessToken: currentSession.accessToken
             )
         }
@@ -1261,7 +1273,7 @@ actor CominaviServiceClient:
     }
 
     private func followingImportStreamResponse(
-        userName: String,
+        userName: String, retry: Bool = false,
         accessToken: String
     ) async throws -> (
         bytes: AsyncThrowingStream<UInt8, Error>,
@@ -1288,7 +1300,7 @@ actor CominaviServiceClient:
             "Bearer \(accessToken)",
             forHTTPHeaderField: "Authorization"
         )
-        return try await streamingTransport(request)
+        return try await APIObservation.send(request, retryCount: retry ? 1 : 0, transport: streamingTransport)
     }
 
     private func consumeFollowingImportEvents(
@@ -4045,6 +4057,7 @@ actor CominaviServiceClient:
             try requireAccount(accountID, of: currentSession)
             output = try await performGeneratedOperation {
                 try await operation(generatedClient(
+                    retry: true,
                     accessToken: currentSession.accessToken,
                     validatesErrorResponses: validatesErrorResponses,
                     timeoutInterval: timeoutInterval
@@ -4068,6 +4081,7 @@ actor CominaviServiceClient:
     }
 
     private func generatedClient(
+        retry: Bool = false,
         accessToken: String? = nil,
         exactRequestBody: Data? = nil,
         validatesErrorResponses: Bool = false,
@@ -4099,7 +4113,7 @@ actor CominaviServiceClient:
                         forHTTPHeaderField: "Content-Type"
                     )
                 }
-                let result = try await requestTransport(request)
+                let result = try await APIObservation.send(request, retryCount: retry ? 1 : 0, transport: requestTransport)
                 if validatesErrorResponses,
                    let response = result.1 as? HTTPURLResponse,
                    response.statusCode != 401
@@ -4273,16 +4287,19 @@ actor CominaviServiceClient:
         if refreshTaskToken == refreshToken, let refreshTask {
             return try await refreshTask.value
         }
+        let trace = Workflow(.refresh)
         let generation = authenticationGeneration
         let task = Task { [weak self] in
             guard let self else { throw CancellationError() }
             let payload = Operations.RefreshAuthenticationSession.Input.Body.JsonPayload(
                 refreshToken: refreshToken
             )
-            let output = try await self.performGeneratedOperation {
-                try await self.generatedClient(
-                    exactRequestBody: self.canonicalCredentialJSON(payload)
-                ).refreshAuthenticationSession(.init(body: .json(payload)))
+            let output = try await Workflow.$current.withValue(trace) {
+                try await self.performGeneratedOperation {
+                    try await self.generatedClient(
+                        exactRequestBody: self.canonicalCredentialJSON(payload)
+                    ).refreshAuthenticationSession(.init(body: .json(payload)))
+                }
             }
             let refreshed: CominaviAuthenticationSession
             switch output {
@@ -4341,8 +4358,10 @@ actor CominaviServiceClient:
                 refreshTaskToken = nil
                 refreshTask = nil
             }
+            trace.finish(.success)
             return refreshed
         } catch {
+            trace.finish(.failure(error))
             if refreshTaskToken == refreshToken {
                 refreshTaskToken = nil
                 refreshTask = nil
@@ -4491,6 +4510,7 @@ actor CominaviServiceClient:
             await failClosedAfterCredentialStorageFailure()
             throw CominaviServiceError.authenticationStorageUnavailable
         }
+        if allowingIdentityTransition { sessionSignIn = Workflow.current }
         session = authentication
         boundPublicUserID = resultingBinding
         authenticationStorageUnavailable = false
@@ -4539,6 +4559,7 @@ actor CominaviServiceClient:
     @discardableResult
     private func invalidateRuntimeAuthentication() -> UInt64 {
         authenticationGeneration += 1
+        sessionSignIn = nil
         session = nil
         requiresExplicitAuthentication = true
         refreshTask?.cancel()

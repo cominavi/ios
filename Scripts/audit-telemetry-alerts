@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Read Sentry's C109 rules. Exercise boundaries locally, never dispatch."""
+import json
+import operator
+import subprocess
+import sys
+
+def sentry(*args):
+    return json.loads(subprocess.check_output(["sentry", *args, "--json"]))
+
+def status(conditions, value):
+    if value is None:
+        return "no_data"
+    severity = max((item["conditionResult"] for item in conditions
+                    if getattr(operator, {"gte":"ge", "lte":"le"}.get(item["type"],item["type"]))(
+                        value, item["comparison"])), default=-1)
+    return {0:"recovered", 50:"warning", 75:"critical"}.get(severity,"unknown")
+
+# Order is normal, boundary, warning, critical, recovery, no data.
+cases = {
+    "11375455": [100, 98, 97, 94, 99, None],
+    "11375452": [0, 25, 26, 61, 0, None],
+    "11375451": [0, 2, 3, 11, 0, None],
+    "11375450": [0, 5, 6, 21, 0, None],
+}
+expected = ["recovered", "recovered", "warning", "critical", "recovered", "no_data"]
+failures = []
+for rule_id, inputs in cases.items():
+    rule = sentry("alert", "metrics", "view", "cominavi/"+rule_id)
+    delivery = any(flow["enabled"] and flow["actionFilters"] for flow in rule["workflows"])
+    checks = [status(rule["conditionGroup"]["conditions"], value) for value in inputs]
+    if not delivery or rule.get("workflowErrors") or rule["status"] != 0 or checks != expected:
+        failures.append(rule_id)
+    print(json.dumps({"id": rule_id, "window_minutes":rule["timeWindow"], "route_enabled":delivery,
+                      "rule_environment":rule["environment"], "local_checks":checks, "query":rule["query"]}))
+rules = sentry("alert", "issues", "list", "cominavi/cominavi")["data"]
+for rule_id in ["6563333", "6563331", "6563330"]:
+    if not any(item["id"] == rule_id and item["enabled"] for item in rules):
+        failures.append(rule_id)
+monitors = sentry("monitor", "list", "cominavi/cominavi-server")
+if not any(item["slug"] == "server-scheduled" and item["status"] == "active"
+           and any(e["name"] == "production" for e in item["environments"]) for item in monitors):
+    failures.append("server-scheduled")
+if failures:
+    sys.exit("Review detector or delivery settings for " + ", ".join(failures))
+print("Configuration and offline threshold checks passed. Delivery untested.")

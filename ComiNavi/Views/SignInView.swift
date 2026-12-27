@@ -134,6 +134,7 @@ final class SignInViewModel: NSObject, ObservableObject,
     /// Identifies the running attempt so a cancelled attempt that finishes late
     /// cannot reset the state of a newer one.
     private var authenticationAttemptID: UUID?
+    private var observation: Workflow?
     private let appleProvider = AppleSignInAuthorizationProvider()
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
@@ -148,7 +149,7 @@ final class SignInViewModel: NSObject, ObservableObject,
         guard state == .anonymous else { return }
         AppTrack.userIntent(
             .authenticationStarted,
-            data: ["provider": "circlems"]
+            data: ["provider": "circlems", "trigger": "manual"]
         )
         authenticateWithCirclems(opensBrowser: true)
     }
@@ -156,7 +157,7 @@ final class SignInViewModel: NSObject, ObservableObject,
     private func authenticateWithCirclems(opensBrowser: Bool) {
         let flow = try? AppData.pendingCirclemsAuthorizationFlow()
         let wasSubmitted = flow?.purpose == .authenticate && flow?.submissionAttemptedAt != nil
-        startAuthentication(initialStep: .openingBrowser, isCancellation: isCancellation) {
+        startAuthentication(provider: .circlems, resumed: !opensBrowser, initialStep: .openingBrowser, isCancellation: isCancellation) {
             try await Self.attemptCirclemsSignIn(
                 continuingSubmittedFlow: wasSubmitted,
                 opensBrowser: opensBrowser
@@ -193,6 +194,8 @@ final class SignInViewModel: NSObject, ObservableObject,
     /// it instead of starting a second provider sign-in.
     func cancelAuthentication() {
         guard state == .authenticating else { return }
+        observation?.finish(.cancelled)
+        observation = nil
         authenticationAttemptID = nil
         authenticationTask?.cancel()
         authenticationTask = nil
@@ -203,25 +206,44 @@ final class SignInViewModel: NSObject, ObservableObject,
     }
 
     private func startAuthentication(
+        provider: LoginProvider, resumed: Bool, invitation: Bool = false,
         initialStep: SignInStep,
         isCancellation: @escaping @MainActor (Error) -> Bool,
         operation: @escaping @MainActor () async throws -> Void
     ) {
         let attemptID = UUID()
+        let trace = Workflow(.auth, [.resumed: resumed ? 1 : 0, .invitation: invitation ? 1 : 0], provider: provider)
+        observation = trace
         authenticationAttemptID = attemptID
         state = .authenticating
         step = initialStep
         authenticationError = nil
         authenticationTask = Task {
             do {
-                try await operation()
+                try await Workflow.$current.withValue(trace) { try await operation() }
                 guard authenticationAttemptID == attemptID else { return }
+                trace.phase("auth.profile")
                 step = .loadingProfile
-                await AppData.profileStore.openStoredSession()
-                await AppData.profileStore.load()
+                await Workflow.$current.withValue(trace) {
+                    await AppData.profileStore.openStoredSession()
+                    await AppData.profileStore.load()
+                }
+                let profile = AppData.profileStore
+                let userID = profile.profile?.id
+                let epoch = Telemetry.shared.accountEpoch
+                let confirmed = await CominaviServiceClient.shared.confirmsSignIn(trace, userID: userID)
+                guard authenticationAttemptID == attemptID, !Task.isCancelled else { return }
+                if !profile.isIdentityVerified {
+                    trace.finish(.profilePending)
+                } else if confirmed, profile.profile?.id == userID, epoch == Telemetry.shared.accountEpoch {
+                    trace.finish(.verified)
+                } else {
+                    trace.finish(.interrupted)
+                }
                 finishAuthentication(attemptID)
             } catch {
                 guard authenticationAttemptID == attemptID else { return }
+                trace.finish(isCancellation(error) ? .cancelled : .failure(error))
                 finishAuthentication(attemptID)
                 if isCancellation(error) || error is CancellationError { return }
                 authenticationError = Self.message(for: error)
@@ -248,6 +270,7 @@ final class SignInViewModel: NSObject, ObservableObject,
 
     private func finishAuthentication(_ attemptID: UUID) {
         guard authenticationAttemptID == attemptID else { return }
+        observation = nil
         authenticationAttemptID = nil
         authenticationTask = nil
         state = .anonymous
@@ -262,12 +285,13 @@ final class SignInViewModel: NSObject, ObservableObject,
         else { return }
         AppTrack.userIntent(
             .authenticationStarted,
-            data: ["provider": "circlems"]
+            data: ["provider": "circlems", "trigger": "resume"]
         )
         authenticateWithCirclems(opensBrowser: false)
     }
 
     func signInWithGoogle(
+        resumed: Bool = false,
         entryContext: GoogleAuthenticationFlow.EntryContext,
         invitationToken: String? = nil
     ) {
@@ -282,9 +306,11 @@ final class SignInViewModel: NSObject, ObservableObject,
             data: [
                 "provider": "google",
                 "entry_context": entryContext.rawValue,
+                "trigger": resumed ? "resume" : "manual",
             ]
         )
-        startAuthentication(initialStep: .verifying, isCancellation: isGoogleCancellation) {
+        startAuthentication(provider: .google, resumed: resumed, invitation: entryContext == .invitation,
+                            initialStep: .verifying, isCancellation: isGoogleCancellation) {
             try await self.performGoogleAuthentication(
                 entryContext: entryContext,
                 invitationToken: invitationToken
@@ -304,12 +330,14 @@ final class SignInViewModel: NSObject, ObservableObject,
                   || flow.entryGrantExpiresAt.map({ $0 > Date() }) == true)
         else { return }
         signInWithGoogle(
+            resumed: true,
             entryContext: entryContext,
             invitationToken: invitationToken
         )
     }
 
     func signInWithApple(
+        resumed: Bool = false,
         entryContext: AppleAuthenticationFlow.EntryContext,
         invitationToken: String? = nil
     ) {
@@ -324,9 +352,11 @@ final class SignInViewModel: NSObject, ObservableObject,
             data: [
                 "provider": "apple",
                 "entry_context": entryContext.rawValue,
+                "trigger": resumed ? "resume" : "manual",
             ]
         )
-        startAuthentication(initialStep: .verifying, isCancellation: isAppleCancellation) {
+        startAuthentication(provider: .apple, resumed: resumed, invitation: entryContext == .invitation,
+                            initialStep: .verifying, isCancellation: isAppleCancellation) {
             try await self.performAppleAuthentication(
                 entryContext: entryContext,
                 invitationToken: invitationToken
@@ -346,6 +376,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                   || flow.entryGrantExpiresAt.map({ $0 > Date() }) == true)
         else { return }
         signInWithApple(
+            resumed: true,
             entryContext: entryContext,
             invitationToken: invitationToken
         )
@@ -364,7 +395,19 @@ final class SignInViewModel: NSObject, ObservableObject,
             state = .anonymous
             step = nil
         }
-        return try await perform(purpose: .link, expectedPublicUserID: publicUserID)
+        let trace = Workflow(.link, provider: .circlems)
+        observation = trace
+        defer { observation = nil }
+        do {
+            let result = try await Workflow.$current.withValue(trace) {
+                try await perform(purpose: .link, expectedPublicUserID: publicUserID)
+            }
+            trace.finish(.success)
+            return result
+        } catch {
+            trace.finish(isCancellation(error) ? .cancelled : .failure(error))
+            throw error
+        }
     }
 
     private func perform(
@@ -372,6 +415,8 @@ final class SignInViewModel: NSObject, ObservableObject,
         expectedPublicUserID: String?
     ) async throws -> CominaviUserProfile {
         let environment = AppEnvironment.current
+        let trace = observation
+        trace?.phase("auth.entry")
         var flow = try AppData.prepareCirclemsAuthorizationFlow(
             purpose: purpose,
             expectedPublicUserID: expectedPublicUserID
@@ -400,6 +445,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                 guard let authorizationURL = flow.authorizationURL else {
                     throw CominaviServiceError.invalidResponse
                 }
+                trace?.phase("auth.browser")
                 let callback = try await openBrowser(
                     authorizationURL,
                     callbackScheme: environment.oauthCallbackScheme,
@@ -408,6 +454,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                 guard environment.storageNamespace == AppEnvironment.current.storageNamespace else {
                     throw SignInError.environmentChanged
                 }
+                trace?.phase("auth.callback")
                 step = .verifying
                 publication = try await CominaviServiceClient.shared
                     .recordCirclemsAuthorizationCallback(
@@ -423,6 +470,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                 .recordCirclemsAuthorizationSubmission(for: publication)
             flow = publication.flow
 
+            trace?.phase("auth.exchange")
             let profile: CominaviUserProfile
             let receipt: CirclemsCredentialReceipt
             switch purpose {
@@ -466,6 +514,8 @@ final class SignInViewModel: NSObject, ObservableObject,
         entryContext: GoogleAuthenticationFlow.EntryContext,
         invitationToken: String?
     ) async throws {
+        let trace = observation
+        trace?.phase("auth.entry")
         var flow = try AppData.prepareGoogleAuthenticationFlow(
             entryContext: entryContext
         )
@@ -488,11 +538,13 @@ final class SignInViewModel: NSObject, ObservableObject,
                     ) else { throw GoogleAuthenticationFlowError.unavailable }
                     publication = try await CominaviServiceClient.shared
                         .googleAuthenticationPublication(for: flow)
+                    trace?.phase("auth.browser")
                     let callback = try await openBrowser(
                         authorizationURL,
                         callbackScheme: AppEnvironment.current.oauthCallbackScheme,
                         prefersEphemeral: true
                     )
+                    trace?.phase("auth.callback")
                     publication = try await CominaviServiceClient.shared
                         .recordGoogleEntryGrantCallback(
                             callback,
@@ -505,6 +557,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                     .googleAuthenticationPublication(for: flow)
             }
             if flow.idToken == nil {
+                trace?.phase("auth.provider")
                 let provider = try GoogleSignInIDTokenProvider()
                 let idToken = try await provider.idToken(nonce: flow.nonce)
                 publication = try await CominaviServiceClient.shared.recordGoogleIDToken(
@@ -516,6 +569,7 @@ final class SignInViewModel: NSObject, ObservableObject,
             publication = try await CominaviServiceClient.shared
                 .recordGoogleAuthenticationSubmission(for: publication)
             flow = publication.flow
+            trace?.phase("auth.exchange")
             let authentication = try await CominaviServiceClient.shared
                 .authenticateWithGoogle(flow)
             guard authentication.googleAuthenticationCompletion
@@ -542,6 +596,8 @@ final class SignInViewModel: NSObject, ObservableObject,
         entryContext: AppleAuthenticationFlow.EntryContext,
         invitationToken: String?
     ) async throws {
+        let trace = observation
+        trace?.phase("auth.entry")
         var flow = try AppData.prepareAppleAuthenticationFlow(entryContext: entryContext)
         do {
             var publication: AppleAuthenticationPublication
@@ -562,11 +618,13 @@ final class SignInViewModel: NSObject, ObservableObject,
                     ) else { throw AppleAuthenticationFlowError.unavailable }
                     publication = try await CominaviServiceClient.shared
                         .appleAuthenticationPublication(for: flow)
+                    trace?.phase("auth.browser")
                     let callback = try await openBrowser(
                         authorizationURL,
                         callbackScheme: AppEnvironment.current.oauthCallbackScheme,
                         prefersEphemeral: true
                     )
+                    trace?.phase("auth.callback")
                     publication = try await CominaviServiceClient.shared
                         .recordAppleEntryGrantCallback(callback, publication: publication)
                     flow = publication.flow
@@ -576,6 +634,7 @@ final class SignInViewModel: NSObject, ObservableObject,
                     .appleAuthenticationPublication(for: flow)
             }
             if flow.identityToken == nil || flow.authorizationCode == nil {
+                trace?.phase("auth.provider")
                 let credential = try await appleProvider.credential(nonce: flow.nonce)
                 publication = try await CominaviServiceClient.shared.recordAppleCredential(
                     credential,
@@ -586,6 +645,7 @@ final class SignInViewModel: NSObject, ObservableObject,
             publication = try await CominaviServiceClient.shared
                 .recordAppleAuthenticationSubmission(for: publication)
             flow = publication.flow
+            trace?.phase("auth.exchange")
             let authentication = try await CominaviServiceClient.shared
                 .authenticateWithApple(flow)
             guard authentication.appleAuthenticationCompletion

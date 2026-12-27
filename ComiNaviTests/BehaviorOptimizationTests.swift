@@ -114,7 +114,7 @@ final class BehaviorOptimizationTests: XCTestCase {
         XCTAssertEqual(resetCount, 1)
     }
 
-    func testAccountSwitchIdentifiesNewUserWithoutReset() {
+    func testAccountSwitchResetsBeforeIdentifyingNewUser() {
         let coordinator = AppTrackIdentityCoordinator(defaults: defaults)
         var identified: [String] = []
         var resetCount = 0
@@ -135,7 +135,7 @@ final class BehaviorOptimizationTests: XCTestCase {
         )
 
         XCTAssertEqual(identified, ["usr_one", "usr_two"])
-        XCTAssertEqual(resetCount, 0)
+        XCTAssertEqual(resetCount, 1)
     }
 
     // MARK: - ExploreArtworkLightboxController

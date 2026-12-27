@@ -91,6 +91,9 @@ struct MapView: View {
                 await openUITestingCircle()
             #endif
         }
+        .onChange(of: model.phase, initial: true) { _, phase in
+            if phase == .ready { Telemetry.shared.interactive() }
+        }
         .onAppear {
             state.configureLocationService()
         }
@@ -187,6 +190,7 @@ struct MapView: View {
                 "GPS locations may be inaccurate inside the venue, but can help you orient yourself outdoors."
             )
         }
+        .trackPage(model.isSearchPresented ? .search : nil, .panel)
         .sheet(item: $model.selection) { selection in
             CircleMapDetailSheet(
                 selection: selection,
@@ -206,6 +210,7 @@ struct MapView: View {
                     }
                 }
             )
+            .trackPage(.preview, .sheet)
             .presentationDetents(
                 [.fraction(0.62), .large],
                 selection: $state.circleSheetDetent
@@ -254,12 +259,12 @@ struct MapView: View {
                 }
             }
         ) {
-            WhereAmIView(mapModel: model)
+            WhereAmIView(mapModel: model).trackPage(.location, .sheet)
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $state.showsDestinationPicker) {
-            DestinationPickerView(mapModel: model)
+            DestinationPickerView(mapModel: model).trackPage(.destination, .sheet)
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
@@ -288,6 +293,7 @@ struct MapView: View {
 
         let location = request.location
         guard model.days.contains(where: { $0.dayIndex == location.sceneID.day }) else {
+            Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
             sharedLocationInbox.fail(request.id, with: .locationUnavailable)
             return
         }
@@ -301,13 +307,16 @@ struct MapView: View {
 
         do {
             guard try await state.showSharedLocation(location) else {
+                Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
                 sharedLocationInbox.fail(request.id, with: .locationUnavailable)
                 return
             }
+            Telemetry.shared.record(.deepLink, .ready, [.location: 1])
             sharedLocationInbox.acknowledge(request.id)
         } catch is CancellationError {
             return
         } catch {
+            Telemetry.shared.record(.deepLink, .unavailable, [.location: 1])
             sharedLocationInbox.fail(request.id, with: .locationUnavailable)
         }
     }

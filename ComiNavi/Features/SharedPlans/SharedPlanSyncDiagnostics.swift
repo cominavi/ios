@@ -34,7 +34,7 @@ struct SharedPlanSyncFailure: Sendable {
             case .dns(let value): counters["dns_code"] = Int(value)
             case .posix(let value): counters["posix_code"] = Int(value.rawValue)
             case .tls(let value): counters["tls_code"] = Int(value)
-            @unknown default: break
+            default: break
             }
         case is DecodingError: code = "decoding"
         case SharedPlanError.syncProtocolViolation: code = "protocol"

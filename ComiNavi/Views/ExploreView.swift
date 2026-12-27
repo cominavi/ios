@@ -179,10 +179,10 @@ struct ExploreView<EventDayHeader: View>: View {
                 }
             }
             .sheet(isPresented: $showsFilters, onDismiss: handleFiltersDismissed) {
-                filterSheet
+                filterSheet.trackPage(.filters, .sheet)
             }
             .sheet(isPresented: $showsFindCirclesFromX) {
-                findCirclesFromXSheet
+                findCirclesFromXSheet.trackPage(.following, .sheet)
             }
             .exploreCircleDestination(selection: $selectedCircle) { circle in
                 if let dataSource = model.catalogDataSource {
@@ -213,6 +213,11 @@ struct ExploreView<EventDayHeader: View>: View {
             Task {
                 await model.refreshUserPlan()
             }
+        }
+        .onChange(of: model.hasLoaded, initial: true) { _, loaded in
+            guard loaded else { return }
+            Telemetry.shared.interactive()
+            Telemetry.shared.record(.rendered, .ready, [.results: model.visibleCircles.count])
         }
         .onChange(of: selectedDay) { _, day in
             model.select(day: day)
@@ -998,6 +1003,7 @@ private struct ExploreGallery<Header: View>: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)
+            .trackPage(.artwork, .sheet)
         }
         .onDisappear {
             lightboxController.cancelPendingLoad()
@@ -1175,6 +1181,7 @@ private struct ExploreList<Header: View>: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.black)
+            .trackPage(.artwork, .sheet)
         }
         .onDisappear {
             lightboxController.cancelPendingLoad()
@@ -1471,6 +1478,7 @@ struct ExploreCircleArtwork: View {
                     loadedArtwork = LoadedExploreArtwork(decoded, circleID: circle.id)
                 }
             }
+            ImageObservations.shared.count(.circleArtwork, loadedArtwork == nil ? .blank : .visible)
             didFinishLoading = true
         }
         .accessibilityHidden(true)

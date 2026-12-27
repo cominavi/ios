@@ -426,6 +426,7 @@ final class ComiketReminderStore {
     }
 
     private func finishSelection(_ mutation: ReminderSelectionMutation) async {
+        let trace = Workflow(.reminder)
         do {
             var authorization = await scheduler.authorization()
             // Never ask for notification permission for a milestone that already passed.
@@ -440,6 +441,7 @@ final class ComiketReminderStore {
 
             if let kind = mutation.enabledKind {
                 guard case .authorized = authorization else {
+                    trace.finish(.denied)
                     enabledKinds.remove(kind)
                     persistSelection()
                     return
@@ -449,10 +451,13 @@ final class ComiketReminderStore {
                 // The choice is kept, but without permission nothing can be
                 // delivered, so nothing stays pending either.
                 try await scheduleSelection(permitted: false)
+                trace.finish(.denied)
                 return
             }
             try await scheduleSelection()
+            trace.finish(.success)
         } catch {
+            trace.finish(.failure(error))
             guard mutation.revision == updateRevision else { return }
             enabledKinds = mutation.previousEnabledKinds
             disabledDays = mutation.previousDisabledDays

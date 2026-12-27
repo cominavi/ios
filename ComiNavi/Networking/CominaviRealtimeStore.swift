@@ -170,6 +170,7 @@ actor CominaviRealtimeStore {
     private var cacheLoadAttemptedEvents: Set<Int> = []
     private var cacheAvailableEvents: Set<Int> = []
     private var cacheRequiresRewriteEvents: Set<Int> = []
+    private var skipped: [Int: [ObservationField: Int]] = [:]
     private var lastRefreshByEvent: [Int: Date] = [:]
     private var lastRefreshAuthorityByEvent: [Int: RefreshAuthority] = [:]
     private var lastCursorByEvent: [Int: Int] = [:]
@@ -206,7 +207,8 @@ actor CominaviRealtimeStore {
         eventNumber: Int,
         expectedTagCatalogPayloadSHA256: String? = nil,
         minimumInterval: TimeInterval = 60,
-        behavior: RefreshBehavior = .waitForInitialValue
+        behavior: RefreshBehavior = .waitForInitialValue,
+        foreground: Bool = false
     ) async throws {
         guard (1...10_000).contains(eventNumber),
               expectedTagCatalogPayloadSHA256.map(Self.isDigest) ?? true
@@ -225,9 +227,11 @@ actor CominaviRealtimeStore {
            lastRefreshAuthorityByEvent[eventNumber] == authority,
            now().timeIntervalSince(lastRefresh) < minimumInterval
         {
+            skipped[eventNumber, default: [:]][.throttled, default: 0] += 1
             return
         }
         if let revalidationTask = revalidationTasks[eventNumber] {
+            skipped[eventNumber, default: [:]][.coalesced, default: 0] += 1
             guard revalidationAuthorityByEvent[eventNumber] != authority else { return }
             guard behavior == .waitForInitialValue else { return }
             await revalidationTask.value
@@ -235,26 +239,29 @@ actor CominaviRealtimeStore {
                 eventNumber: eventNumber,
                 expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
                 minimumInterval: minimumInterval,
-                behavior: behavior
+                behavior: behavior, foreground: foreground
             )
             return
         }
         if cacheAvailableEvents.contains(eventNumber) {
             startRevalidation(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
             return
         }
         if behavior == .waitForInitialValue {
             try await revalidate(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
         } else {
             startRevalidation(
                 eventNumber: eventNumber,
-                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
+                expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256,
+                foreground: foreground
             )
         }
     }
@@ -290,7 +297,7 @@ actor CominaviRealtimeStore {
 
     private func startRevalidation(
         eventNumber: Int,
-        expectedCatalogPayloadSHA256: String?
+        expectedCatalogPayloadSHA256: String?, foreground: Bool
     ) {
         revalidationAuthorityByEvent[eventNumber] = Self.refreshAuthority(
             expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256
@@ -300,7 +307,7 @@ actor CominaviRealtimeStore {
             do {
                 try await self.revalidate(
                     eventNumber: eventNumber,
-                    expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256
+                    expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256, foreground: foreground
                 )
             } catch is CancellationError {
             } catch {
@@ -319,7 +326,32 @@ actor CominaviRealtimeStore {
 
     private func revalidate(
         eventNumber: Int,
-        expectedCatalogPayloadSHA256: String?
+        expectedCatalogPayloadSHA256: String?, foreground: Bool
+    ) async throws {
+        let initial = currentState(eventNumber: eventNumber)
+        let trace = Workflow(.feed, skipped.removeValue(forKey: eventNumber) ?? [:])
+        trace.set(.cached, cacheAvailableEvents.contains(eventNumber) ? 1 : 0)
+        trace.set(.foreground, foreground ? 1 : 0)
+        if let last = lastRefreshByEvent[eventNumber] {
+            trace.set(.ageSeconds, max(0, Int(now().timeIntervalSince(last))))
+        }
+        do {
+            try await Workflow.$current.withValue(trace) {
+                try await downloadPages(eventNumber: eventNumber, expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256,
+                                        trace: trace)
+            }
+            let final = currentState(eventNumber: eventNumber)
+            let changed = initial.cursor != final.cursor || initial.publicationGeneration != final.publicationGeneration
+                || initial.tagOverlay?.revision != final.tagOverlay?.revision
+            trace.finish(changed ? .applied : .unchanged, [.generation: final.publicationGeneration])
+        } catch {
+            trace.finish(.failure(error), [.fallback: cacheAvailableEvents.contains(eventNumber) ? 1 : 0])
+            throw error
+        }
+    }
+
+    private func downloadPages(
+        eventNumber: Int, expectedCatalogPayloadSHA256: String?, trace: Workflow
     ) async throws {
         // Each page is a consistent prefix of the update log (and a reset page
         // is a whole publication), so the state after any page is safe to
@@ -332,12 +364,16 @@ actor CominaviRealtimeStore {
         )
         var lastPersist: ContinuousClock.Instant?
         while true {
+            trace.increment(.pages)
+            trace.phase("feed.fetch")
             let page = try await fetchPageRetryingTransientFailures(
+                trace: trace,
                 eventNumber: eventNumber,
                 afterCursor: candidate.cursor,
                 publicationRevision: candidate.publicationRevision,
                 tagRevision: requestedTagRevision
             )
+            trace.phase("feed.validate")
             guard page.updates == page.updates.sorted(by: Self.isUpdateOrdered),
                   Set(page.updates.map(\.eventKey)).count == page.updates.count,
                   Self.isPublicationRevision(page.publicationRevision),
@@ -357,6 +393,7 @@ actor CominaviRealtimeStore {
                 throw CominaviServiceError.invalidResponse
             }
             if page.resetRequired {
+                trace.set(.reset, 1)
                 guard !page.hasMore,
                       page.publicationRevision != candidate.publicationRevision,
                       page.publicationGeneration > candidate.publicationGeneration,
@@ -390,6 +427,10 @@ actor CominaviRealtimeStore {
                     candidate.cursor = pageCursor
                 }
             }
+            if let overlay = page.tagOverlay, let expectedCatalogPayloadSHA256,
+               overlay.catalogPayloadSHA256 != expectedCatalogPayloadSHA256 {
+                trace.set(.overlayMismatch, 1)
+            }
             try Self.stageTagOverlay(
                 page.tagOverlay,
                 status: page.tagOverlayStatus,
@@ -405,6 +446,7 @@ actor CominaviRealtimeStore {
             let now = ContinuousClock.now
             let persist = !page.hasMore
                 || lastPersist.map { now - $0 >= persistInterval } ?? true
+            trace.phase("feed.commit")
             try await commit(
                 candidate,
                 over: committed,
@@ -499,6 +541,7 @@ actor CominaviRealtimeStore {
     }
 
     private func fetchPageRetryingTransientFailures(
+        trace: Workflow,
         eventNumber: Int,
         afterCursor: Int,
         publicationRevision: String,
@@ -518,6 +561,7 @@ actor CominaviRealtimeStore {
                       Self.isTransient(error),
                       !Task.isCancelled
                 else { throw error }
+                trace.increment(.retries)
                 try await Task.sleep(for: retryDelays[attempt])
                 attempt += 1
             }
@@ -754,6 +798,18 @@ actor CominaviRealtimeStore {
             expectedCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256
         )
         return Self.enrichment(from: heads, tags: tags)
+    }
+
+    /// Capture the publication and its contents in the same actor turn.
+    /// A queued generation notification can already be out of date.
+    func enrichmentSnapshot(
+        eventNumber: Int, expectedTagCatalogPayloadSHA256: String? = nil
+    ) async -> (generation: Int, values: [Int: CatalogCircleEnrichment]) {
+        await loadCacheIfNeeded(eventNumber: eventNumber)
+        return (
+            publicationGenerationByEvent[eventNumber] ?? 0,
+            enrichments(eventNumber: eventNumber, expectedTagCatalogPayloadSHA256: expectedTagCatalogPayloadSHA256)
+        )
     }
 
     func enrichments(

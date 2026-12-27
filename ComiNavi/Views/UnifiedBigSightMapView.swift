@@ -1257,6 +1257,9 @@ final class UnifiedMapHostView: UIView {
         }
         guard state != basemapState else { return }
         basemapState = state
+        if state == .ready || state == .unavailable {
+            Telemetry.shared.record(.canvas, state == .ready ? .ready : .unavailable)
+        }
         let isHidden = state != .unavailable
         guard basemapStatusChip.isHidden != isHidden else { return }
         basemapStatusChip.isHidden = isHidden

@@ -139,9 +139,12 @@ actor BookmarkSyncCoordinator {
         while completedRevision < requestedRevision {
             let targetRevision = requestedRevision
 
+            let trace = Workflow(.favorites)
             do {
-                try await performSync()
+                try await Workflow.$current.withValue(trace) { try await performSync(trace: trace) }
+                trace.finish(.success)
             } catch {
+                trace.finish(.failure(error))
                 worker = nil
                 throw error
             }
@@ -152,7 +155,8 @@ actor BookmarkSyncCoordinator {
         worker = nil
     }
 
-    private func performSync() async throws {
+    private func performSync(trace: Workflow) async throws {
+        trace.phase("favorites.replay")
         AppDiagnostics.addBreadcrumb(
             "Favorite sync started",
             category: "favorites.sync",
@@ -164,6 +168,7 @@ actor BookmarkSyncCoordinator {
             do {
                 try await sendAndAcknowledge(pending)
             } catch CominaviServiceError.revisionConflict {
+                trace.increment(.retries)
                 // Idempotency replay is evaluated before revision CAS. A 409
                 // therefore proves this immutable request did not commit.
                 try await localStore.discardCanonicalFavoriteMutation(
@@ -173,10 +178,12 @@ actor BookmarkSyncCoordinator {
             } catch {
                 guard let rejection = terminalRejection(error) else { throw error }
                 try await quarantine(pending, rejection: rejection)
+                trace.increment(.quarantined)
             }
         }
 
-        try await reconcileCanonicalFavorites(allowConflictRebase: true)
+        trace.phase("favorites.canonical")
+        try await reconcileCanonicalFavorites(allowConflictRebase: true, trace: trace)
 
         if let circlemsMirror {
             do {
@@ -185,7 +192,9 @@ actor BookmarkSyncCoordinator {
                         .filter { $0.syncState == .synced }),
                     remoteStore: circlemsMirror
                 )
+                Telemetry.shared.record(.mirror, .success)
             } catch {
+                Telemetry.shared.record(.mirror, .failure(error))
                 // Circle.ms is optional compatibility. It cannot roll back or
                 // poison the canonical ComiNavi result.
                 NSLog("Circle.ms favorite mirror failed: \(error)")
@@ -193,7 +202,7 @@ actor BookmarkSyncCoordinator {
         }
     }
 
-    private func reconcileCanonicalFavorites(allowConflictRebase: Bool) async throws {
+    private func reconcileCanonicalFavorites(allowConflictRebase: Bool, trace: Workflow) async throws {
         let canonical = try await serviceFavoriteSync.favoriteSnapshot(eventNumber: eventNumber)
         guard canonical.eventNumber == eventNumber else {
             throw CominaviServiceError.invalidResponse
@@ -258,6 +267,10 @@ actor BookmarkSyncCoordinator {
         }
 
         let pendingChanges = try await localStore.pendingChanges(eventNumber: eventNumber)
+        trace.set(.pending, pendingChanges.count)
+        if let oldest = pendingChanges.map(\.modifiedAt).min() {
+            trace.set(.oldestSeconds, max(0, Int(-oldest.timeIntervalSinceNow)))
+        }
         guard !pendingChanges.isEmpty || hasMemoOnlyCanonicalFavorites else { return }
         var desired = Dictionary(
             uniqueKeysWithValues: canonicalFavorites.map { ($0.publicCircleID, $0) }
@@ -298,14 +311,16 @@ actor BookmarkSyncCoordinator {
                     mutationID: mutation.mutationID
                 )
                 guard allowConflictRebase else { throw error }
-                try await reconcileCanonicalFavorites(allowConflictRebase: false)
+                trace.increment(.retries)
+                try await reconcileCanonicalFavorites(allowConflictRebase: false, trace: trace)
             default:
                 guard let rejection = terminalRejection(error) else { throw error }
                 try await quarantine(mutation, rejection: rejection)
                 // The rejected bookmark rows are no longer active pending
                 // changes. Reconcile again so unrelated local edits are not
                 // stranded behind this terminal request.
-                try await reconcileCanonicalFavorites(allowConflictRebase: allowConflictRebase)
+                trace.increment(.quarantined)
+                try await reconcileCanonicalFavorites(allowConflictRebase: allowConflictRebase, trace: trace)
             }
         }
     }
