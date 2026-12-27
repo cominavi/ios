@@ -1,4 +1,20 @@
 import SwiftUI
+import UIKit
+
+enum SharedPlanDigitsKeyboard {
+    /// iPadOS 27's floating number-pad popover (`UIKeyboardNumberpadPopoverController`)
+    /// throws an Auto Layout `NSGenericException` against `_UIRemoteKeyboardPlaceholderView`
+    /// when focused (Sentry COMINAVI-Y). Use `.numbersAndPunctuation` on iPad while
+    /// keeping `.numberPad` on iPhone.
+    static func keyboardType(for idiom: UIUserInterfaceIdiom) -> UIKeyboardType {
+        idiom == .pad ? .numbersAndPunctuation : .numberPad
+    }
+
+    @MainActor
+    static var current: UIKeyboardType {
+        keyboardType(for: UIDevice.current.userInterfaceIdiom)
+    }
+}
 
 /// Runs the verbs of design §3.4 for one screen: asks what needs asking
 /// (a confirmation, how many were bought), hands the write plan to the
@@ -695,7 +711,7 @@ private struct SharedPlanActionPresenter: ViewModifier {
                 presenting: center.numberEntry
             ) { entry in
                 TextField(entry.prefix ?? "", text: $numberText)
-                    .keyboardType(.numberPad)
+                    .keyboardType(SharedPlanDigitsKeyboard.current)
                 ForEach(entry.choices) { choice in
                     Button(choice.title, role: choice.role) {
                         numberText = ""

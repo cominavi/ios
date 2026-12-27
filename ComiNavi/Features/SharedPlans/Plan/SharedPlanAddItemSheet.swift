@@ -169,7 +169,7 @@ struct SharedPlanAddItemSheet: View {
                         TextField(text: $price) {
                             Text("Optional", tableName: "SharedPlans", comment: "Placeholder of the price field")
                         }
-                        .keyboardType(.numberPad)
+                        .keyboardType(SharedPlanDigitsKeyboard.current)
                     }
                 } header: {
                     Text("Price", tableName: "SharedPlans", comment: "Section header")

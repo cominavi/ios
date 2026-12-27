@@ -151,6 +151,11 @@ final class SharedPlanActionCenterTests: XCTestCase {
         XCTAssertFalse(try center.soldOutPlan(unsold, in: circle, false).isEmpty)
     }
 
+    func testDigitsKeyboardAvoidsNumberPadPopoverOnIPad() {
+        XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .phone), .numberPad)
+        XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .pad), .numbersAndPunctuation)
+    }
+
     private func waitUntil(
         _ description: String,
         timeout: Duration = .seconds(30),
