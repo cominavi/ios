@@ -1,5 +1,6 @@
 import Foundation
 import PostHog
+import Sentry
 import XCTest
 @testable import ComiNavi
 
@@ -146,6 +147,95 @@ final class TelemetryTests: XCTestCase {
         sdk.screen(ProductScreen.profile.rawValue)
         XCTAssertEqual(screens, ["map.home", "explore.home", "profile.home"])
         XCTAssertEqual(sessionsPresent, [true, true, true])
+    }
+
+    func testConcurrentGeneratedRequestsInheritOnlyTheirWorkflow() async throws {
+        actor Receiver {
+            var requests: [String: URLRequest] = [:]
+            func accept(_ request: URLRequest) throws -> (Data, URLResponse) {
+                let url = try XCTUnwrap(request.url)
+                requests[url.path] = request
+                return (Data(), try XCTUnwrap(HTTPURLResponse(
+                    url: url, statusCode: 503, httpVersion: nil, headerFields: nil
+                )))
+            }
+        }
+        let receiver = Receiver()
+        let client = CominaviServiceClient(transport: { try await receiver.accept($0) })
+        let roots = [108, 109].map { _ in
+            SentrySDK.startTransaction(name: "feed.refresh", operation: "app.workflow", bindToScope: false)
+        }
+        let flows = roots.map { Workflow(.feed, transaction: $0) }
+        await withTaskGroup(of: Void.self) { group in
+            for (i, flow) in flows.enumerated() {
+                group.addTask {
+                    await Workflow.$current.withValue(flow) {
+                        _ = try? await client.realtimeUpdates(
+                            eventNumber: 108 + i, afterCursor: 0,
+                            publicationRevision: CominaviRealtimeUpdatePage.absentPublicationRevision,
+                            tagRevision: nil
+                        )
+                    }
+                }
+            }
+        }
+        let requests = await receiver.requests
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertNotEqual(roots[0].traceId, roots[1].traceId)
+        for (i, root) in roots.enumerated() {
+            let request = try XCTUnwrap(requests["/api/v2/events/\(108 + i)/updates"])
+            let rootHeader = root.toTraceHeader().value().split(separator: "-")
+            let child = try XCTUnwrap(request.value(forHTTPHeaderField: "sentry-trace")).split(separator: "-")
+            XCTAssertEqual(child.first, rootHeader.first)
+            XCTAssertNotEqual(child.dropFirst().first, rootHeader.dropFirst().first)
+            XCTAssertEqual(request.value(forHTTPHeaderField: "baggage"), "sentry-trace_id=" + rootHeader[0])
+            flows[i].finish(.failed)
+            XCTAssertTrue(root.isFinished)
+        }
+        XCTAssertNil(Workflow.current)
+    }
+
+    func testWorkflowDoesNotPropagateToExcludedTargets() async throws {
+        let root = SentrySDK.startTransaction(name: "feed.refresh", operation: "app.workflow", bindToScope: false)
+        let flow = Workflow(.feed, transaction: root)
+        defer { flow.finish(.success) }
+        for target in ["https://example.org/api/v2/catalogs", "https://cominavi.net/unknown",
+                       "https://cominavi.net/api/v2/plans/fixture/sync"] {
+            let url = try XCTUnwrap(URL(string: target))
+            let request = URLRequest(url: url)
+            _ = try await Workflow.$current.withValue(flow) {
+                try await APIObservation.send(request) { sent in
+                    XCTAssertNil(sent.value(forHTTPHeaderField: "sentry-trace"))
+                    XCTAssertNil(sent.value(forHTTPHeaderField: "baggage"))
+                    return (Data(), URLResponse())
+                }
+            }
+        }
+    }
+
+    func testAccountChangeDiscardsUnboundTransaction() {
+        let root = SentrySDK.startTransaction(name: "feed.refresh", operation: "app.workflow", bindToScope: false)
+        let flow = Workflow(.feed, transaction: root)
+        flow.phase("fetch")
+        Telemetry.shared.changeAccount()
+        XCTAssertNil(flow.requestSpan(description: "GET"))
+        XCTAssertTrue(flow.finish(.success))
+        XCTAssertFalse(flow.finish(.failed))
+        XCTAssertFalse(root.isFinished)
+    }
+
+    @MainActor
+    func testNotificationOriginSurvivesPendingRouterRequest() {
+        let router = SharedPlanRouter()
+        for source in [NotificationSource.push, .inbox] {
+            router.open(.event(planID: "fixture", eventID: "fixture", source: source))
+            XCTAssertEqual(router.take()?.notificationSource, source)
+            let root = SentrySDK.startTransaction(name: "notification", operation: "app.workflow", bindToScope: false)
+            let flow = Workflow(.push, source: source, transaction: root)
+            XCTAssertEqual(root.tags["notification_source"], source.rawValue)
+            flow.finish(.ready)
+        }
+        XCTAssertNil(SharedPlanRouter.Request.toBuy(planID: "fixture").notificationSource)
     }
 
     func testAllGeneratedRoutesAndRedirectBoundaries() throws {

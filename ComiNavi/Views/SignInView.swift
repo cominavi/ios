@@ -220,12 +220,14 @@ final class SignInViewModel: NSObject, ObservableObject,
         authenticationError = nil
         authenticationTask = Task {
             do {
-                try await operation()
+                try await Workflow.$current.withValue(trace) { try await operation() }
                 guard authenticationAttemptID == attemptID else { return }
                 trace.phase("auth.profile")
                 step = .loadingProfile
-                await AppData.profileStore.openStoredSession()
-                await AppData.profileStore.load()
+                await Workflow.$current.withValue(trace) {
+                    await AppData.profileStore.openStoredSession()
+                    await AppData.profileStore.load()
+                }
                 trace.finish(AppData.profileStore.isIdentityVerified ? .verified : .profilePending)
                 finishAuthentication(attemptID)
             } catch {
@@ -386,7 +388,9 @@ final class SignInViewModel: NSObject, ObservableObject,
         observation = trace
         defer { observation = nil }
         do {
-            let result = try await perform(purpose: .link, expectedPublicUserID: publicUserID)
+            let result = try await Workflow.$current.withValue(trace) {
+                try await perform(purpose: .link, expectedPublicUserID: publicUserID)
+            }
             trace.finish(.success)
             return result
         } catch {

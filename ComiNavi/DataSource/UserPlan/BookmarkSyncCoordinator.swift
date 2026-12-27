@@ -141,7 +141,7 @@ actor BookmarkSyncCoordinator {
 
             let trace = Workflow(.favorites)
             do {
-                try await performSync(trace: trace)
+                try await Workflow.$current.withValue(trace) { try await performSync(trace: trace) }
                 trace.finish(.success)
             } catch {
                 trace.finish(.failure(error))

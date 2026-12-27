@@ -228,7 +228,8 @@ struct ProfileRootScreen: View {
                     // The row's own plan and event, as a tapped push opens
                     // them (Shared Plans design §4.2).
                     onOpenSharedPlans()
-                    AppData.sharedPlanRouter.open(.event(planID: planID, eventID: eventID))
+                    Telemetry.shared.record(.push, .opened, source: .inbox)
+                    AppData.sharedPlanRouter.open(.event(planID: planID, eventID: eventID, source: .inbox))
                 }
                 .trackPage(.inbox)
             } label: {

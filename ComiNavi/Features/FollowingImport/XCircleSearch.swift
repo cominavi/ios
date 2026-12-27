@@ -324,21 +324,23 @@ final class XCircleSearch {
                 FollowingCircleHandleIndex(circles: catalogCircles, extensions: catalogExtensions)
             }
             trace.phase("import.first_response")
-            let payload = try await client.importFollowings(
-                twitterUserName: userName,
-                onProgress: { [weak self] update in
-                    trace.milestone("import.stream")
-                    let index = await handleIndex.value
-                    let matches = await Task.detached(priority: .userInitiated) {
-                        index.match(accounts: update.followings)
-                    }.value
-                    await self?.updateProgress(
-                        update,
-                        matchedCircles: matches.map(\.circle),
-                        extensionsByCircleID: extensionsByCircleID
-                    )
-                }
-            )
+            let payload = try await Workflow.$current.withValue(trace) {
+                try await client.importFollowings(
+                    twitterUserName: userName,
+                    onProgress: { [weak self] update in
+                        trace.milestone("import.stream")
+                        let index = await handleIndex.value
+                        let matches = await Task.detached(priority: .userInitiated) {
+                            index.match(accounts: update.followings)
+                        }.value
+                        await self?.updateProgress(
+                            update,
+                            matchedCircles: matches.map(\.circle),
+                            extensionsByCircleID: extensionsByCircleID
+                        )
+                    }
+                )
+            }
             try Task.checkCancellation()
             trace.phase("import.match")
             let index = await handleIndex.value

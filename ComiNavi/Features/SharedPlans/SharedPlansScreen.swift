@@ -737,9 +737,9 @@ struct SharedPlansScreen: View {
             }
         case let .circle(planID, wcID):
             navigationPath.append(.circle(planID: planID, wcID: wcID))
-        case let .event(planID, eventID):
-            Telemetry.shared.record(.push, .routed)
-            eventOpening = Task { await openEvent(planID: planID, eventID: eventID) }
+        case let .event(planID, eventID, source):
+            Telemetry.shared.record(.push, .routed, source: source)
+            eventOpening = Task { await openEvent(planID: planID, eventID: eventID, source: source) }
         case let .toBuy(planID):
             model(planID).requestedLens = .toBuy
         case .plan:
@@ -767,7 +767,11 @@ struct SharedPlansScreen: View {
             // The store fetches the list again after a Join until it
             // arrives, and the plan opens then.
             if result == .unknown, case .plan(_, _?) = request { return }
-            Telemetry.shared.record(.deepLink, .unavailable)
+            if let source = request.notificationSource {
+                Telemetry.shared.record(.push, .unavailable, source: source)
+            } else {
+                Telemetry.shared.record(.deepLink, .unavailable)
+            }
             pendingRequest = nil
             AppToast.showError(message, subtitle: nil)
         }
@@ -775,8 +779,8 @@ struct SharedPlansScreen: View {
 
     /// Opens a notification's circle, item or question once the plan and
     /// the inbox have it, unless the person has gone somewhere else by then.
-    private func openEvent(planID: String, eventID: String) async {
-        let trace = Workflow(.push)
+    private func openEvent(planID: String, eventID: String, source: NotificationSource) async {
+        let trace = Workflow(.push, source: source)
         let path = navigationPath
         var isStillHere: Bool {
             !Task.isCancelled && navigationPath == path
@@ -785,7 +789,7 @@ struct SharedPlansScreen: View {
         let model = model(planID)
         if model.board == nil { await model.load() }
         if !store.notifications.contains(where: { $0.id == eventID }) {
-            try? await store.refreshNotifications(limit: 50)
+            try? await Workflow.$current.withValue(trace) { try await store.refreshNotifications(limit: 50) }
         }
         // The catalog can open during that request, and the board then waits
         // for its first lookup.

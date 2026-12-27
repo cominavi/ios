@@ -506,7 +506,7 @@ final class CatalogLibrary {
                 var availableEvents: [CatalogEvent]
                 do {
                     trace.phase("catalog.list")
-                    availableEvents = try await Self.listedEvents(of: source)
+                    availableEvents = try await Workflow.$current.withValue(trace) { try await Self.listedEvents(of: source) }
                     try Task.checkCancellation()
                     self.eventListRefreshFailed = false
                     self.eventsRefreshedAt = self.now()
@@ -939,10 +939,12 @@ final class CatalogLibrary {
                     self.phase = .downloading(event, progress)
                 }
                 trace.phase("catalog.configuration")
-                let configuration = if recoversFailedDownload {
-                    try await source.recoveryConfiguration(for: event, progress: progress)
-                } else {
-                    try await source.configuration(for: event, progress: progress)
+                let configuration = try await Workflow.$current.withValue(trace) {
+                    if recoversFailedDownload {
+                        try await source.recoveryConfiguration(for: event, progress: progress)
+                    } else {
+                        try await source.configuration(for: event, progress: progress)
+                    }
                 }
                 try Task.checkCancellation()
                 guard let self else { return }

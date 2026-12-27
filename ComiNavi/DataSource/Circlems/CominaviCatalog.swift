@@ -116,7 +116,9 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
     }
 
     func download(for request: URLRequest) async throws -> (URL, HTTPURLResponse) {
-        let (url, response) = try await session.download(for: request, delegate: FirstPartyRedirect.shared)
+        let (url, response) = try await APIObservation.send(request) {
+            try await session.download(for: $0, delegate: FirstPartyRedirect.shared)
+        }
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }
@@ -124,7 +126,9 @@ struct URLSessionCominaviCatalogDownloadTransport: CominaviCatalogDownloadTransp
     }
 
     func response(for request: URLRequest) async throws -> HTTPURLResponse {
-        let (_, response) = try await session.data(for: request, delegate: FirstPartyRedirect.shared)
+        let (_, response) = try await APIObservation.send(request) {
+            try await session.data(for: $0, delegate: FirstPartyRedirect.shared)
+        }
         guard let response = response as? HTTPURLResponse else {
             throw CominaviCatalogError.invalidResponse
         }
@@ -545,13 +549,15 @@ actor CominaviCatalogInstaller: CominaviCatalogInstalling {
                     catalog: catalog
                 )
                 trace.phase("catalog.download")
-                try await download(
-                    catalog,
-                    partialURL: partialURL,
-                    checkpointURL: checkpointURL,
-                    checkpoint: &checkpoint,
-                    progress: progress
-                )
+                try await Workflow.$current.withValue(trace) {
+                    try await download(
+                        catalog,
+                        partialURL: partialURL,
+                        checkpointURL: checkpointURL,
+                        checkpoint: &checkpoint,
+                        progress: progress
+                    )
+                }
                 do {
                     trace.phase("catalog.validate")
                     try await validateDatabase(at: partialURL, catalog: catalog)

@@ -336,8 +336,10 @@ actor CominaviRealtimeStore {
             trace.set(.ageSeconds, max(0, Int(now().timeIntervalSince(last))))
         }
         do {
-            try await downloadPages(eventNumber: eventNumber, expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256,
-                                    trace: trace)
+            try await Workflow.$current.withValue(trace) {
+                try await downloadPages(eventNumber: eventNumber, expectedCatalogPayloadSHA256: expectedCatalogPayloadSHA256,
+                                        trace: trace)
+            }
             let final = currentState(eventNumber: eventNumber)
             let changed = initial.cursor != final.cursor || initial.publicationGeneration != final.publicationGeneration
                 || initial.tagOverlay?.revision != final.tagOverlay?.revision

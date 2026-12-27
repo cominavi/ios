@@ -1227,7 +1227,7 @@ actor CominaviServiceClient:
                 invalidatedAccessToken: currentSession.accessToken
             )
             result = try await followingImportStreamResponse(
-                userName: userName,
+                userName: userName, retry: true,
                 accessToken: currentSession.accessToken
             )
         }
@@ -1261,7 +1261,7 @@ actor CominaviServiceClient:
     }
 
     private func followingImportStreamResponse(
-        userName: String,
+        userName: String, retry: Bool = false,
         accessToken: String
     ) async throws -> (
         bytes: AsyncThrowingStream<UInt8, Error>,
@@ -1288,7 +1288,7 @@ actor CominaviServiceClient:
             "Bearer \(accessToken)",
             forHTTPHeaderField: "Authorization"
         )
-        return try await streamingTransport(request)
+        return try await APIObservation.send(request, retry: retry, transport: streamingTransport)
     }
 
     private func consumeFollowingImportEvents(
@@ -4101,23 +4101,7 @@ actor CominaviServiceClient:
                         forHTTPHeaderField: "Content-Type"
                     )
                 }
-                let observation = APIObservation(request, retry: retry)
-                let result: (Data, URLResponse)
-                do {
-                    result = try await requestTransport(request)
-                } catch {
-                    observation.finish(.failure(error))
-                    throw error
-                }
-                let status = (result.1 as? HTTPURLResponse)?.statusCode
-                let outcome: ResultCode = switch status ?? 0 {
-                case 200..<400: retry ? .recovered : .success
-                case 401: .expired
-                case 409: .conflict
-                case 400..<500: .rejected
-                default: .failed
-                }
-                observation.finish(outcome, status: status)
+                let result = try await APIObservation.send(request, retry: retry, transport: requestTransport)
                 if validatesErrorResponses,
                    let response = result.1 as? HTTPURLResponse,
                    response.statusCode != 401
@@ -4291,16 +4275,19 @@ actor CominaviServiceClient:
         if refreshTaskToken == refreshToken, let refreshTask {
             return try await refreshTask.value
         }
+        let trace = Workflow(.refresh)
         let generation = authenticationGeneration
         let task = Task { [weak self] in
             guard let self else { throw CancellationError() }
             let payload = Operations.RefreshAuthenticationSession.Input.Body.JsonPayload(
                 refreshToken: refreshToken
             )
-            let output = try await self.performGeneratedOperation {
-                try await self.generatedClient(
-                    exactRequestBody: self.canonicalCredentialJSON(payload)
-                ).refreshAuthenticationSession(.init(body: .json(payload)))
+            let output = try await Workflow.$current.withValue(trace) {
+                try await self.performGeneratedOperation {
+                    try await self.generatedClient(
+                        exactRequestBody: self.canonicalCredentialJSON(payload)
+                    ).refreshAuthenticationSession(.init(body: .json(payload)))
+                }
             }
             let refreshed: CominaviAuthenticationSession
             switch output {
@@ -4353,7 +4340,6 @@ actor CominaviServiceClient:
         }
         refreshTaskToken = refreshToken
         refreshTask = task
-        let trace = Workflow(.refresh)
         do {
             let refreshed = try await task.value
             if refreshTaskToken == refreshToken {

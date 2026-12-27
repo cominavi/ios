@@ -77,6 +77,8 @@ enum ResultCode: String, Sendable {
     }
 }
 
+enum NotificationSource: String, Sendable { case push, inbox }
+
 enum LoginProvider: String, Sendable { case apple, google, circlems }
 
 enum ObservationField: String, Sendable {
@@ -188,13 +190,15 @@ final class Telemetry: @unchecked Sendable {
     }
 
     func record(_ work: Work, _ outcome: ResultCode, _ counts: [ObservationField: Int] = [:],
-                origin: PageContext? = nil, elapsed: Duration? = nil, provider: LoginProvider? = nil) {
+                origin: PageContext? = nil, elapsed: Duration? = nil, provider: LoginProvider? = nil,
+                source: NotificationSource? = nil) {
         guard active else { return }
         let context = origin ?? current
         var p = properties(context)
         p["origin_screen"] = context.screen.rawValue
         p["operation"] = work.rawValue
         p["outcome"] = outcome.rawValue
+        if let source { p["notification_source"] = source.rawValue }
         if let provider {
             p["provider"] = provider.rawValue
             p["trigger"] = counts[.resumed] == 1 ? "resume" : "manual"
@@ -217,10 +221,13 @@ final class Telemetry: @unchecked Sendable {
 // A workflow owns its origin and lifetime. Concurrent work never replaces the
 // active SDK transaction on the main thread or inherits a later account.
 final class Workflow: @unchecked Sendable {
+    // Structured child tasks inherit only the workflow that started their request.
+    @TaskLocal static var current: Workflow?
     let work: Work
     let origin: PageContext
     private let epoch: Int
     private let provider: LoginProvider?
+    private let source: NotificationSource?
     private let start = ContinuousClock.now
     private let lock = NSLock()
     private var closed = false
@@ -231,7 +238,9 @@ final class Workflow: @unchecked Sendable {
     private let span: (any Span)?
     private var counts: [ObservationField: Int] = [:]
 
-    init(_ work: Work, _ fields: [ObservationField: Int] = [:], provider: LoginProvider? = nil) {
+    init(_ work: Work, _ fields: [ObservationField: Int] = [:], provider: LoginProvider? = nil,
+         source: NotificationSource? = nil, transaction: (any Span)? = nil) {
+        self.source = source
         self.provider = provider
         self.work = work
         let telemetry = Telemetry.shared
@@ -242,14 +251,24 @@ final class Workflow: @unchecked Sendable {
             interval = Self.metrics.beginInterval("Workflow", id: Self.metrics.makeSignpostID(),
                                                   "\(work.rawValue, privacy: .public)")
         }
-        guard telemetry.active else { span = nil; return }
-        let transaction = SentrySDK.startTransaction(name: work.rawValue, operation: "app.workflow")
+        guard telemetry.active || transaction != nil else { span = nil; return }
+        let transaction = transaction ?? SentrySDK.startTransaction(
+            name: work.rawValue, operation: "app.workflow", bindToScope: false
+        )
+        if let source { transaction.setTag(value: source.rawValue, key: "notification_source") }
         transaction.setTag(value: origin.screen.rawValue, key: "origin_screen")
         transaction.setTag(value: origin.tab?.rawValue ?? "none", key: "tab")
         transaction.setTag(value: work.rawValue, key: "operation")
         if let provider { transaction.setTag(value: provider.rawValue, key: "provider") }
         span = transaction
         AppDiagnostics.addBreadcrumb(work.rawValue, category: "operation.start", data: origin.fields)
+    }
+
+    func requestSpan(description: String) -> (any Span)? {
+        lock.withLock {
+            guard !closed, epoch == Telemetry.shared.accountEpoch else { return nil }
+            return span?.startChild(operation: "http.client", description: description)
+        }
     }
 
     private func stage(_ name: StaticString) -> (any Span)? {
@@ -292,11 +311,11 @@ final class Workflow: @unchecked Sendable {
         guard let values else { return false }
         child?.finish()
         if let interval { Self.metrics.endInterval("Workflow", interval) }
-        let allowed = epoch == Telemetry.shared.accountEpoch || work == .auth
+        // Sentry captures the current scope at finish. Discard an unbound
+        // transaction after logout instead of attaching the next account.
+        guard epoch == Telemetry.shared.accountEpoch else { return true }
         let outcome: ResultCode
-        if !allowed {
-            outcome = .interrupted
-        } else if work == .favorites && result == .success && values[.quarantined, default: 0] > 0 {
+        if work == .favorites && result == .success && values[.quarantined, default: 0] > 0 {
             outcome = .quarantined
         } else if work == .favorites && result == .success && values[.retries, default: 0] > 0 {
             outcome = .recovered
@@ -306,9 +325,8 @@ final class Workflow: @unchecked Sendable {
         span?.setTag(value: outcome.rawValue, key: "outcome")
         for (key, value) in values { span?.setData(value: value, key: key.rawValue) }
         span?.finish()
-        if allowed {
-            Telemetry.shared.record(work, outcome, values, origin: origin, elapsed: start.duration(to: .now), provider: provider)
-        }
+        Telemetry.shared.record(work, outcome, values, origin: origin, elapsed: start.duration(to: .now),
+                                provider: provider, source: source)
         return true
     }
     deinit { finish(.interrupted) }

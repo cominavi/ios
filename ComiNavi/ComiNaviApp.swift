@@ -94,7 +94,7 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
                 if crumb.category == "ui.lifecycle" { return nil }
                 return DiagnosticURLs.redact(crumb)
             }
-            options.beforeSendSpan = { DiagnosticURLs.redact($0) }
+            options.beforeSendSpan = { APIObservation.filter($0) }
             // Screenshot-triggered feedback stays disabled. The report screen uses an explicit Photos picker.
             #if DEBUG
             options.enabled = false
@@ -217,9 +217,9 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier,
               let event = SharedPlanPushEvent.parse(response.notification.request.content.userInfo)
         else { return }
-        Telemetry.shared.record(.push, .opened)
+        Telemetry.shared.record(.push, .opened, source: .push)
         await MainActor.run {
-            AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID))
+            AppData.sharedPlanRouter.open(.event(planID: event.planID, eventID: event.eventID, source: .push))
         }
     }
 
@@ -227,11 +227,13 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
-        Telemetry.shared.record(.push, .received)
         let isLocalReminder = notification.request.identifier.hasPrefix(
             SystemComiketNotificationScheduler.requestPrefix
         )
         let isRealtimeCircleUpdate = notification.request.content.userInfo["cominavi"] != nil
+        if notification.request.trigger is UNPushNotificationTrigger {
+            Telemetry.shared.record(.push, .received, source: .push)
+        }
         guard isLocalReminder || isRealtimeCircleUpdate else { return [] }
         // A routine change to a plan is silent; it must not cover the screen
         // of someone who is using the app.
