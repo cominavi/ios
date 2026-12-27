@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Compare sampled Sentry HTTP span parents without printing raw IDs."""
+import argparse
+import json
+import re
+import subprocess
+import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("release")
+parser.add_argument("--window", default="7d", help="Sentry time range")
+args = parser.parse_args()
+if not re.fullmatch(r"llc\.mikunet\.cominavi(?:\.staging)?@[A-Za-z0-9.+_-]+", args.release):
+    parser.error("Supply the full iOS Sentry release")
+
+def spans(project, env, query, *, grouped=False):
+    command = ["sentry", "explore", "cominavi/" + project, "-d", "spans", "-e", env,
+               "-t", args.window, "-F", "trace", "-q", query, "--limit", "1000", "--json"]
+    command.extend(["-F", "count()"] if grouped else ["-F", "id", "-F", "parent_span"])
+    result = subprocess.run(command, capture_output=True)
+    if result.returncode:
+        sys.exit("Sentry query failed. Verify CLI authentication and the requested time range.")
+    rows = json.loads(result.stdout)["data"]
+    if len(rows) >= 1000:
+        print("Sample capped at 1000 rows. Narrow --window before interpreting coverage.", file=sys.stderr)
+    return rows
+
+channel = "staging" if ".staging@" in args.release else "production"
+request = "release:" + args.release + " span.op:http.client span.domain:cominavi.net"
+client = spans("cominavi", channel, request)
+# The aggregate view and the raw span sample have different coverage in Sentry.
+grouped = spans("cominavi", channel, request, grouped=True)
+traces = sorted({s["trace"] for s in grouped if re.fullmatch(r"[0-9a-f]{32}", s["trace"])})
+parents = {(s["trace"], s["id"]) for s in client}
+server = []
+found = set()
+for i in range(0, len(traces), 15):
+    query = "has:release is_transaction:true span.op:http.server trace:[" + ",".join(traces[i:i+15]) + "]"
+    found.update(s["trace"] for s in spans("cominavi-server", "production", query, grouped=True))
+    server.extend(spans("cominavi-server", "production", query))
+server = list({(s["trace"], s["id"]): s for s in server}.values())
+direct = {(s["trace"], s["parent_span"]) for s in server}.intersection(parents)
+print(json.dumps({
+    "release": args.release, "client_trace_groups": len(traces),
+    "same_trace_groups": len(found.intersection(traces)), "sampled_client_spans": len(parents),
+    "direct_parent_matches_in_samples": len(direct), "server_transactions": len(server),
+    "server_parent_present": sum(bool(s["parent_span"]) for s in server)
+}))

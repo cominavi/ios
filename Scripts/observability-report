@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Read-only, aggregate release gate. No event samples or identifiers."""
+import argparse
+import json
+import os
+import pathlib
+import re
+import sys
+import urllib.request
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("build", type=int, help="CFBundleVersion")
+parser.add_argument("--hours", type=int, choices=[24, 168, 720], default=24)
+parser.add_argument("--channel", choices=["release", "testflight", "staging"], default="release")
+parser.add_argument("--sql", action="store_true", help="print the query without contacting PostHog")
+args = parser.parse_args()
+contract = json.loads((pathlib.Path(__file__).resolve().parents[1] / "docs/telemetry.json").read_text())
+screens = ", ".join(repr(x) for x in contract["screens"] if x != "unknown")
+bundle = "llc.mikunet.cominavi" + (".staging" if args.channel == "staging" else "")
+conditions = {"release": "AND properties.$is_testflight = false AND properties.$is_emulator = false",
+              "testflight": "AND properties.$is_testflight = true AND properties.$is_emulator = false",
+              "staging": ""}[args.channel]
+query = f"""
+SELECT
+    count() AS total,
+    countIf(toInt(properties.schema_version) = 2) AS v2,
+    countIf(event='$screen') AS views_n,
+    countIf(event='$screen' AND properties.screen=properties.$screen_name AND properties.screen IN ({screens})) AS named_n,
+    uniqExactIf($session_id,notEmpty($session_id) AND event='$screen') AS sessions_n,
+    countIf(empty($session_id) AND toInt(properties.schema_version)=2) AS no_session,
+    countIf(isNotNull(properties.plan_id) OR isNotNull(properties.public_circle_id)
+        OR isNotNull(properties.invitation_token) OR isNotNull(properties.memo)
+        OR isNotNull(properties.search_query)) AS forbidden_keys,
+    countIf(event='authentication.start') AS auth_starts,
+    countIf(event='authentication.finished') AS auth_results,
+    uniqExact(event) AS unique_events
+FROM events
+WHERE timestamp >= now() - INTERVAL {args.hours} HOUR
+    AND properties.$app_namespace = '{bundle}'
+    AND toString(properties.$app_build) = '{args.build}' {conditions}
+"""
+if args.sql:
+    print(query)
+    sys.exit(0)
+key = os.getenv("POSTHOG_PERSONAL_API_KEY")
+if not key:
+    key = (pathlib.Path.home() / ".config/posthog/token").read_text().strip()
+    key = re.sub(r"^(?:export )?[A-Za-z_][A-Za-z0-9_]*=", "", key).strip("'\" ")
+if not key.startswith("phx_"):
+    sys.exit("Set POSTHOG_PERSONAL_API_KEY for project 95410")
+request = urllib.request.Request(
+    "https://us.posthog.com/api/projects/95410/query/",
+    headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+    data=json.dumps({"query": {"kind": "HogQLQuery", "query": query}}).encode()
+)
+with urllib.request.urlopen(request, timeout=60) as response:
+    rows = json.load(response)
+counts = dict(zip(rows["columns"], rows["results"][0]))
+print(json.dumps({"build":args.build,"hours":args.hours,"channel":args.channel, **counts}, sort_keys=True))
+if not counts["total"] or not counts["v2"]:
+    print("NO_V2_DATA")
+    sys.exit(2)
+if counts["forbidden_keys"]:
+    sys.exit("BLOCK: review forbidden property keys")
+if counts["sessions_n"] < 100 or counts["views_n"] < 1000:
+    print("INSUFFICIENT_SAMPLE")
+    sys.exit(2)
+if counts["named_n"] * 100 < 99 * counts["views_n"] or counts["no_session"] * 100 >= counts["v2"]:
+    sys.exit("BLOCK: review attribution and session coverage")
+print("PASS")
