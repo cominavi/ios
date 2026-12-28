@@ -4,9 +4,9 @@ import Network
 /// Stores the item lists of the open Comiket's favorites and active
 /// Shared Plans ahead of the visit, so they show at a venue without a network.
 ///
-/// Runs when a catalog opens and on a return to the app, at most once in
-/// `runInterval`, and only on a network that is neither expensive (mobile
-/// data) nor in Low Data Mode. A run asks for at most `runLimit` posts, one
+/// A full pass runs at most once in `runInterval`. New plan circles can run
+/// separately in between. Both require a network that is neither expensive
+/// (mobile data) nor in Low Data Mode and ask for at most `runLimit` posts, one
 /// after the other. A run without posts, or with a failure, does not count.
 @MainActor
 final class FavoriteItemLists {
@@ -15,22 +15,54 @@ final class FavoriteItemLists {
     static let runInterval: TimeInterval = 1_800
     static let runLimit = 100
 
-    private var lastRuns: [Int: Date] = [:]
+    struct Batch: Equatable {
+        let planCircleIDs: Set<Int>
+        let includesFavorites: Bool
+    }
+
+    /// A successful incremental pass must not postpone the next full one.
+    @MainActor
+    struct Schedule {
+        private var lastFullRun: Date?
+        private var covered: Set<Int> = []
+
+        func next(planCircleIDs: Set<Int>, now: Date) -> Batch? {
+            if FavoriteItemLists.isDue(lastRun: lastFullRun, now: now) {
+                return Batch(planCircleIDs: planCircleIDs, includesFavorites: true)
+            }
+            let added = planCircleIDs.subtracting(covered)
+            return added.isEmpty ? nil : Batch(planCircleIDs: added, includesFavorites: false)
+        }
+
+        mutating func completed(_ batch: Batch, at date: Date) {
+            if batch.includesFavorites {
+                lastFullRun = date
+                covered = batch.planCircleIDs
+            } else {
+                covered.formUnion(batch.planCircleIDs)
+            }
+        }
+    }
+
+    private var schedules: [Int: Schedule] = [:]
     private var run: Task<Void, Never>?
 
-    func storeIfDue(dataSource: CirclemsDataSource, planStore: SharedPlanStore, now: Date = Date()) {
+    func storeIfDue(dataSource: CirclemsDataSource, planCircleIDs: Set<Int>, now: Date = Date()) {
         #if DEBUG
         // A scenario sends no request (`AppScenario`).
         if AppScenario.current != nil { return }
         #endif
         let eventNumber = dataSource.comiket.number
-        guard Self.isDue(lastRun: lastRuns[eventNumber], now: now) else { return }
+        guard let batch = schedules[eventNumber, default: Schedule()].next(planCircleIDs: planCircleIDs, now: now) else { return }
         run?.cancel()
         run = Task(priority: .utility) {
             guard await Self.isOnUnmeteredNetwork(), !Task.isCancelled else { return }
-            let bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: eventNumber)) ?? []
+            var bookmarks: [MapBookmark] = []
+            if batch.includesFavorites {
+                bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: eventNumber)) ?? []
+            }
             let ids = await Self.publicCircleIDs(
-                eventNumber: eventNumber, bookmarks: bookmarks, planStore: planStore, catalog: dataSource.mapCatalog
+                eventNumber: eventNumber, bookmarks: bookmarks, planCircleIDs: batch.planCircleIDs, catalog: dataSource.mapCatalog
             )
             guard !ids.isEmpty, !Task.isCancelled else { return }
             let postIDs = await dataSource.itemListPostIDs(publicCircleIDs: Array(ids))
@@ -42,19 +74,27 @@ final class FavoriteItemLists {
                 postIDs: Set(postIDs).shuffled(),
                 limit: Self.runLimit
             )
-            if isDone { lastRuns[eventNumber] = now }
+            if isDone, !Task.isCancelled {
+                schedules[eventNumber, default: Schedule()].completed(batch, at: now)
+            }
         }
     }
 
-    static func publicCircleIDs(
-        eventNumber: Int, bookmarks: [MapBookmark], planStore: SharedPlanStore, catalog: any MapCatalog
-    ) async -> Set<Int> {
-        var ids = Set(bookmarks.filter { $0.eventNumber == eventNumber && $0.isFavorite }.map(\.publicCircleID))
+    static func planCircleIDs(eventNumber: Int, planStore: SharedPlanStore) -> Set<Int> {
+        var ids: Set<Int> = []
         for plan in planStore.activePlans(comiketNo: eventNumber) {
             for key in plan.circleKeys where key.comiketNo == eventNumber {
                 ids.insert(key.wcID)
             }
         }
+        return ids
+    }
+
+    static func publicCircleIDs(
+        eventNumber: Int, bookmarks: [MapBookmark], planCircleIDs: Set<Int>, catalog: any MapCatalog
+    ) async -> Set<Int> {
+        var ids = planCircleIDs
+        ids.formUnion(bookmarks.filter { $0.eventNumber == eventNumber && $0.isFavorite }.map(\.publicCircleID))
         let paired = await catalog.combinedBooths(publicCircleIDs: ids)
         ids.formUnion(paired.compactMap(\.publicCircleID))
         return ids
