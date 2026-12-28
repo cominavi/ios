@@ -151,6 +151,46 @@ final class SharedPlanActionCenterTests: XCTestCase {
         XCTAssertFalse(try center.soldOutPlan(unsold, in: circle, false).isEmpty)
     }
 
+    func testConsecutiveBuyerTapsUseTheLastCommitAndUndoJustTheSecond() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .summerRun, restLatency: .zero)
+        let me = ScenarioCast.mika.userID
+        let store = SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(),
+            remote: server,
+            syncRequestAuthorizer: server,
+            syncConnector: server,
+            actorUserID: { me }
+        )
+        let planID = ScenarioSeed.summerRun.id
+        await store.refresh()
+        await store.startSync(planID: planID)
+        try await waitUntil("Summer Run to synchronize") {
+            if case .synchronized(let enabled, _) = store.syncStatuses[planID] { return enabled }
+            return false
+        }
+        try await store.refreshAllAllocationMembers(planID: planID)
+        await store.loadBoard(planID: planID)
+        let board = { store.board(planID: planID, me: me) }
+        let center = SharedPlanActionCenter(store: store, planID: planID, board: board)
+        let circle = try XCTUnwrap(board()?.circle(ScenarioSeed.kensouOgawa))
+        let hina = ScenarioCast.hina.userID
+        let ren = ScenarioCast.ren.userID
+        let item = try XCTUnwrap(circle.items.first { $0.buyerQuantities == [hina: 2] })
+        func quantities() -> [String: Int]? {
+            board()?.item(wcID: circle.key.wcID, hash: item.hash)?.buyerQuantities
+        }
+
+        // No yield between taps. Both controls still see Hina buying two.
+        center.editBuyer(ren, .adjust(by: 1), of: item, in: circle)
+        center.editBuyer(ren, .adjust(by: 1), of: item, in: circle)
+        XCTAssertNil(center.question)
+        try await waitUntil("Ren to be buying both") { quantities() == [ren: 2] }
+        let record = try XCTUnwrap(center.undoOffer?.record)
+        center.undo(record)
+        try await waitUntil("the split to return") { quantities() == [hina: 1, ren: 1] }
+        await store.stopSync(planID: planID)
+    }
+
     func testDigitsKeyboardAvoidsNumberPadPopoverOnIPad() {
         XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .phone), .numberPad)
         XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .pad), .numbersAndPunctuation)

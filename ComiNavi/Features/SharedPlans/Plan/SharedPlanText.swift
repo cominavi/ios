@@ -281,26 +281,15 @@ enum SharedPlanText {
             let names = want.buyers.prefix(2).map { name($0.userID, in: board) }
             return String(localized: "\(names[0]), \(names[1]) — check with each other", table: "SharedPlans", comment: "Who bought a copy is unclear; the two buyers should check")
         }
-        let buyers = meFirst(want.buyers.map(\.userID), me: board.me)
         if want.bought >= want.wanted, want.wanted > 0 {
             let bought = want.buyers.filter { $0.boughtPart > 0 }.map(\.userID)
-            if let first = bought.first {
-                return first == board.me
-                    ? String(localized: "Bought by you", table: "SharedPlans", comment: "Item status")
-                    : String(localized: "Bought by \(name(first, in: board))", table: "SharedPlans", comment: "Item status")
-            }
-            return String(localized: "All bought", table: "SharedPlans", comment: "Item status: three or more people bought it, or nobody's copy can be named")
+            return status(.bought(byUserIDs: bought), in: board)
         }
-        if let first = buyers.first, want.unclaimed == 0 {
-            var line = first == board.me
-                ? String(localized: "You're buying", table: "SharedPlans", comment: "Item status")
-                : String(localized: "\(name(first, in: board)) is buying", table: "SharedPlans", comment: "Item status")
-            if want.bought > 0 {
-                line += keepingCountTogether(String(localized: " · \(want.bought) of \(want.wanted) bought", table: "SharedPlans", comment: "Appended to a buying status when some copies are bought; starts with a separator"))
-            }
-            return line
+        if !want.buyers.isEmpty, want.unclaimed == 0 {
+            let buyers = want.buyers.filter { $0.unbought > 0 }.map(\.userID)
+            return status(.buying(buyerUserIDs: buyers, bought: want.bought, wanted: want.wanted), in: board)
         }
-        if let departed = want.departedClaims.keys.sorted().first, buyers.isEmpty {
+        if let departed = want.departedClaims.keys.sorted().first, want.buyers.isEmpty {
             let who = plainName(departed, in: board)
             return String(localized: "Needs a buyer (\(who) left)", table: "SharedPlans", comment: "Item status: the buyer left the plan")
         }
