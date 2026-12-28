@@ -4,10 +4,11 @@ import SwiftUI
 /// Comiket. The plan opens once the server has made it.
 struct SharedPlanNewPlanSheet: View {
     /// What follows creating the plan, which the footer names.
-    enum NextStep {
+    enum NextStep: Equatable {
         case invite
         /// Add to Plan on a circle page with no plan for its Comiket (§5.10).
         case addItem
+        case quickAdd(String)
     }
 
     let store: SharedPlanStore
@@ -103,6 +104,8 @@ struct SharedPlanNewPlanSheet: View {
             Text("You have \(SharedPlanCreateAvailability.maximumOwnedActivePlans) active plans for C\(comiketNo). Archive one to make another.", tableName: "SharedPlans", comment: "New Plan footer at the plan limit; the arguments are the limit and the Comiket number")
         } else if !isOnline {
             Text("Creating a plan needs a connection.", tableName: "SharedPlans", comment: "New Plan footer when offline")
+        } else if case let .quickAdd(name) = nextStep {
+            Text("Creating this plan also adds \(name).", tableName: "SharedPlans", comment: "New Plan footer when adding an item from a circle’s item list")
         } else if nextStep == .addItem {
             Text("Next, add what you want at this circle.", tableName: "SharedPlans", comment: "New Plan footer when it was opened from a circle page")
         } else {

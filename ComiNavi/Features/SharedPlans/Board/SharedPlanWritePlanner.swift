@@ -43,6 +43,8 @@ struct SharedPlanUndoRecord: Equatable, Sendable {
         /// Undone by the inverse change, so a purchase recorded in between survives.
         case fulfilled(needID: UUID, previous: Int, written: Int)
         case communication(key: String, previous: SharedPlanJSONValue?, written: SharedPlanJSONValue)
+        /// Undo the first add only while nothing else needs this circle.
+        case createdCircle
         /// Undone by deleting the want if nobody bought or claimed it since.
         case createdNeed(needID: UUID)
         /// Undone by `need.create` on the same ID with no item details, which
@@ -830,6 +832,17 @@ enum SharedPlanWritePlanner {
                 result.mutations.append(
                     .setCommunication(previous ?? .null, key: field, circle: key)
                 )
+
+            case .createdCircle:
+                // Entries run in reverse, so the want is already scheduled
+                // for deletion unless someone claimed, bought or disputed it.
+                guard conflicts.isEmpty, circle.memo.isEmpty, circle.communication.isEmpty,
+                      wants.keys.allSatisfy({ result.mutations.contains(.deleteNeed($0, circle: key)) })
+                else {
+                    result.keptLaterChanges = true
+                    continue
+                }
+                result.mutations.append(.setCirclePresence(key, .removed))
 
             case let .createdNeed(needID):
                 guard let want = wants[needID] else { continue }

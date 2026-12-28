@@ -9,7 +9,7 @@ import SwiftUI
 final class SharedPlanCircleDetailModel {
     enum Sheet: Identifiable {
         case addItem(planID: String)
-        case newPlan
+        case newPlan(item: SharedPlanMenuItem?)
         case item(planID: String, reference: SharedPlanItemReference)
 
         var id: String {
@@ -34,8 +34,11 @@ final class SharedPlanCircleDetailModel {
     @ObservationIgnored private var models: [String: SharedPlanPlanModel] = [:]
     @ObservationIgnored private var actionCenters: [String: SharedPlanActionCenter] = [:]
     @ObservationIgnored private let directory = SharedPlanCatalogDirectory()
-    /// Add an Item follows New Plan once the plan exists.
-    @ObservationIgnored private var createdPlanID: String?
+    @ObservationIgnored private var createdPlan: (id: String, item: SharedPlanMenuItem?)?
+    @ObservationIgnored private var lastQuickAdd: Task<Void, Never>?
+    /// The regular action centers present inside their sections, which may
+    /// be far above the item list. Quick adds present over the whole page.
+    private(set) var quickAddActions: SharedPlanActionCenter?
 
     init(
         store: SharedPlanStore,
@@ -117,7 +120,7 @@ final class SharedPlanCircleDetailModel {
         if let plan = currentPlan {
             sheet = .addItem(planID: plan.id)
         } else {
-            sheet = .newPlan
+            sheet = .newPlan(item: nil)
         }
     }
 
@@ -125,14 +128,95 @@ final class SharedPlanCircleDetailModel {
         router.open(.circle(planID: planID, wcID: key.wcID))
     }
 
-    func planCreated(_ planID: String) {
-        createdPlanID = planID
+    func planCreated(_ planID: String, item: SharedPlanMenuItem?) {
+        createdPlan = (planID, item)
     }
 
     func sheetDismissed() {
-        guard let planID = createdPlanID else { return }
-        createdPlanID = nil
-        sheet = .addItem(planID: planID)
+        guard let createdPlan else { return }
+        self.createdPlan = nil
+        if let item = createdPlan.item {
+            quickAdd(item, to: createdPlan.id)
+        } else {
+            sheet = .addItem(planID: createdPlan.id)
+        }
+    }
+
+    func menuCircle(in planID: String) -> SharedPlanBoard.Circle? {
+        store.board(planID: planID, me: me)?.circle(key.wcID)
+    }
+
+    /// Capture the destination at the tap. Serialize taps so a second row
+    /// sees the first row's new circle, and a double tap sees the new want.
+    @discardableResult
+    func quickAdd(_ item: SharedPlanMenuItem, to target: String? = nil) -> Task<Void, Never>? {
+        guard let planID = target ?? currentPlan?.id else {
+            sheet = .newPlan(item: item)
+            return nil
+        }
+        let task = Task { [lastQuickAdd] in
+            await lastQuickAdd?.value
+            await addOrOpen(item, in: planID)
+        }
+        lastQuickAdd = task
+        return task
+    }
+
+    private func addOrOpen(_ item: SharedPlanMenuItem, in planID: String) async {
+        guard store.currentActorUserID == me, plans.contains(where: { $0.id == planID }) else { return }
+        if store.boardSources[planID] == nil { await store.loadBoard(planID: planID) }
+
+        // A new plan, or one never opened on this device, has no offline
+        // editing lease and no circle section holding its connection yet.
+        var sync: Task<Void, Never>?
+        defer { sync?.cancel() }
+        if !store.permitsContentMutations(planID: planID),
+           item.existing(in: menuCircle(in: planID), me: me) == nil {
+            sync = Task { await store.holdSync(planID: planID) }
+            await waitForFirstSync(planID)
+        }
+        guard store.currentActorUserID == me, plans.contains(where: { $0.id == planID }) else { return }
+        let circle = menuCircle(in: planID)
+        if let reference = item.existing(in: circle, me: me) {
+            sheet = .item(planID: planID, reference: reference)
+            return
+        }
+        let actions = SharedPlanActionCenter(store: store, planID: planID) { [weak self] in
+            self?.store.board(planID: planID, me: self?.me)
+        }
+        if let reason = model(planID).disabledReason {
+            actions.explain(reason)
+            quickAddActions = actions
+            return
+        }
+        let message = String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too")
+        await actions.perform(undo: message) {
+            try item.writes(at: key, circle: circle, me: me)
+        }
+        if actions.undoOffer != nil { quickAddActions = actions }
+    }
+
+    /// Wait for the initial board before matching wants. A failed connection
+    /// or an edit limit goes straight to the usual disabled reason.
+    private func waitForFirstSync(_ planID: String) async {
+        let (changes, continuation) = AsyncStream<Void>.makeStream()
+        let timeout = Task {
+            try? await Task.sleep(for: .seconds(10))
+            continuation.finish()
+        }
+        defer { timeout.cancel() }
+        continuation.yield(())
+        for await _ in changes {
+            let waiting = withObservationTracking {
+                guard store.localEditLimit(planID: planID) == nil,
+                      store.documentSnapshots[planID]?.syncIssue == nil else { return false }
+                switch store.syncStatuses[planID] {
+                case .idle, .connecting, .connected, nil: return true
+                case .synchronized, .reconnecting, .quarantined: return false
+                }
+            } onChange: { continuation.yield(()) }
+            if !waiting { return }
+        }
     }
 
     /// Something here is bought, so removing the circle would lose it.
@@ -338,17 +422,29 @@ private struct SharedPlanCircleDetailPresenter: ViewModifier {
         if let model {
             @Bindable var model = model
             content
+                .overlay(alignment: .bottom) {
+                    if let actions = model.quickAddActions {
+                        SharedPlanUndoToast(offer: actions.undoOffer) {
+                            if let record = actions.undoOffer?.record { actions.undo(record) }
+                        } dismiss: {
+                            actions.dismissUndo()
+                        }
+                    }
+                }
+                .sensoryFeedback(.success, trigger: model.quickAddActions?.undoOffer?.id) { _, new in
+                    new != nil && model.quickAddActions?.undoOffer?.record != nil
+                }
                 .sheet(item: $model.sheet, onDismiss: model.sheetDismissed) { sheet in
                     switch sheet {
                     case let .addItem(planID):
                         SharedPlanCircleDetailAddItem(detail: model, planID: planID)
-                    case .newPlan:
+                    case let .newPlan(item):
                         SharedPlanNewPlanSheet(
                             store: model.store,
                             comiketNo: model.key.comiketNo,
                             catalogDataSource: model.catalogDataSource,
-                            nextStep: .addItem,
-                            onCreated: model.planCreated
+                            nextStep: item.map { .quickAdd($0.name) } ?? .addItem,
+                            onCreated: { model.planCreated($0, item: item) }
                         )
                     case let .item(planID, reference):
                         SharedPlanItemSheet(model: model.model(planID), reference: reference)
