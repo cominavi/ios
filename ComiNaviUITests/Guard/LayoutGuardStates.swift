@@ -35,6 +35,29 @@ enum LayoutGuardStates {
             mask: .none, layoutSensitive: true,
             note: "Removing smycke includes the purchases Aoi recorded"
         ),
+        BaselineState(
+            "G-plan-edit-item", .sweepPlans, .after("P08-plan-item-more-menu"),
+            steps: [.tap(.id("shared-plan-edit-item")), .wait(.id("shared-plan-edit-name"))],
+            mask: .none, layoutSensitive: true,
+            note: "Edit an item only Yuki wants"
+        ),
+        BaselineState(
+            "G-plan-shared-wants", .sweepPlans, .after("P01-plan-board"),
+            steps: [
+                .scrollUntilVisible(.id("item:19016572:7335cc61ed3a")),
+                .tap(.id("item:19016572:7335cc61ed3a")),
+                .wait(.id("shared-plan-item-more")),
+                .dragSheetToTop(.id("shared-plan-item-more")),
+                .wait(.id("shared-plan-add-for-someone")),
+            ],
+            mask: .none, layoutSensitive: true,
+            note: "Three people want a set, including two purchased copies"
+        ),
+        BaselineState(
+            "G-plan-requester", .sweepPlans, .after("P14-plan-add-item-sheet"),
+            steps: [.tap(.id("shared-plan-requester")), .wait(.label("Ren"))],
+            mask: .none, layoutSensitive: true
+        ),
         // The C109 Toolbox. The demo catalog is C104, whose edition is long
         // over, so the baseline's Profile states show no notices, tickets or
         // reminders. These show them.
