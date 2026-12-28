@@ -9,24 +9,17 @@ struct SharedPlanMenuItem: Equatable {
 
     init?(_ item: ShinagakiItemList.Item) {
         guard !item.isBonus || item.priceJPY != nil else { return nil }
-        let title = item.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if !title.isEmpty {
-            name = Self.planName(title)
-        } else {
-            let contents = item.contents.map {
-                $0.quantity > 1 ? "\($0.name) ×\($0.quantity)" : $0.name
-            }.joined(separator: " + ").trimmingCharacters(in: .whitespacesAndNewlines)
-            name = contents.isEmpty
-                ? String(localized: "Set", comment: "Several items sold together; shown when the item list gives the set no name")
-                : Self.planName(contents)
-        }
+        let title = item.planName.trimmingCharacters(in: .whitespacesAndNewlines)
+        name = title.isEmpty
+            ? String(localized: "Set", comment: "Several items sold together; shown when the item list gives the set no name")
+            : Self.limitedName(title)
         unitPrice = item.priceJPY.flatMap { $0 > 0 ? $0 : nil }
         key = SharedPlanItemKey.key(for: name)
     }
 
     /// The parsed title can exceed the plan's limits. Keep both ends so
     /// volume numbers at the end of long titles still distinguish them.
-    private static func planName(_ title: String) -> String {
+    private static func limitedName(_ title: String) -> String {
         let length = SharedPlanAutomergeDocument.maximumItemNameLength
         let bytes = SharedPlanAutomergeDocument.maximumItemNameUTF8Bytes
         if title.count <= length, title.utf8.count <= bytes { return title }
