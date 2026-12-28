@@ -568,6 +568,24 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(restored.communication[merged.pricePaidKey], .null)
     }
 
+    func testSheetFollowsUnpricedWantWhenRemovingItsPricedSiblingCollapsesTheSplit() async throws {
+        let plan = try await BoardPlan()
+        let priced = try await plan.want("Set", price: 500, by: "ren")
+        let unpriced = try await plan.want("Set", by: "hina")
+        try await plan.want("Set", price: 800, by: "aoi")
+        let group = try await plan.board(me: "mika").circles[0]
+        let item = try XCTUnwrap(group.items.first { $0.listedPrice == 500 })
+        XCTAssertEqual(item.wants.map(\.needID), [priced, unpriced])
+        var selection = SharedPlanItemSelection(hash: item.hash)
+        selection.follow(item)
+        let removal = try Planner.removeWant(item.wants[0], item: item, in: group)
+        try await plan.apply(removal.mutations, by: "mika")
+        let updated = try await plan.board(me: "mika").circles[0]
+        let selected = try XCTUnwrap(selection.item(in: updated))
+        XCTAssertNotEqual(selected.hash, item.hash)
+        XCTAssertTrue(selected.wants.contains { $0.needID == unpriced })
+    }
+
     func testSheetFollowsOriginalWantAfterMergingIntoAnOlderItemAndUndoing() async throws {
         let plan = try await BoardPlan()
         try await plan.want("Book", by: "ren")

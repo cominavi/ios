@@ -7,26 +7,29 @@ struct SharedPlanItemReference: Identifiable, Hashable {
     var id: String { SharedPlanBoardRows.itemID(wcID: wcID, hash: hash) }
 }
 
-/// Keep following the original want through a rename, merge and Undo.
-/// If it is removed, stay on the same row while other wants remain.
+/// Keep the original wants first through a merge and Undo. Removing a
+/// priced want can also change the hash of the surviving, unpriced wants.
 struct SharedPlanItemSelection {
     private var hash: String
-    private var needID: UUID?
+    private var needIDs: [UUID] = []
 
     init(hash: String) { self.hash = hash }
 
     func item(in circle: SharedPlanBoard.Circle) -> SharedPlanBoard.Item? {
-        if let needID, let item = circle.items.first(where: { $0.wants.contains { $0.needID == needID } }) {
-            return item
+        for id in needIDs {
+            if let item = circle.items.first(where: { $0.wants.contains { $0.needID == id } }) {
+                return item
+            }
         }
         return circle.items.first { $0.hash == hash }
     }
 
     mutating func follow(_ item: SharedPlanBoard.Item) {
         hash = item.hash
-        if !item.wants.contains(where: { $0.needID == needID }) {
-            needID = item.wants.first?.needID
-        }
+        let current = item.wants.map(\.needID)
+        let visible = Set(current)
+        let previous = Set(needIDs)
+        needIDs = needIDs.filter(visible.contains) + current.filter { !previous.contains($0) }
     }
 }
 
