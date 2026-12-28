@@ -286,6 +286,29 @@ final class ShinagakiAnalysisTests: XCTestCase {
         XCTAssertEqual(otherEvent, [:])
     }
 
+    @MainActor
+    func testPlanMenuShowsAllStoredItemsBeforeRefreshingAndKeepsPostOrder() async throws {
+        let seed = store(StubService([
+            .answer(try body(postID: "7", name: "Book"), etag: nil),
+            .answer(try body(postID: "8", name: "Print"), etag: nil),
+            .answer(try body(postID: "9", name: "Print"), etag: nil),
+        ]))
+        let ids = ["7", "8", "9"]
+        await seed.storeAhead(eventNumber: 109, postIDs: ids, limit: 3)
+        let service = StubService([
+            .answer(try body(postID: "7", name: "Art book"), etag: nil),
+            .failure, .notModified,
+        ])
+        var frames: [[String]] = []
+        let stale = store(service, clock: Clock(at: 10_000))
+        await SharedPlanItemMenu.load(eventNumber: 109, postIDs: ids, store: stale) { items in
+            if frames.isEmpty { XCTAssertTrue(service.requests.isEmpty) }
+            frames.append(items.map(\.planName))
+        }
+        XCTAssertEqual(frames, [["Book", "Print"], ["Art book", "Print"]])
+        XCTAssertEqual(service.requests.count, 3)
+    }
+
     func testFreshAnswerIsNotAskedForAgainAndAnOldOneSendsItsETag() async throws {
         let service = StubService([
             .answer(try body(postID: "7", name: "a"), etag: "\"1\""),

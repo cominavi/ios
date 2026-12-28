@@ -8507,6 +8507,41 @@
         }
       }
     },
+    "Fills in the name and price" : {
+      "comment" : "Hint for tapping a parsed item to customize it",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fills in the name and price"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイテム名と価格を入力します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이템 이름과 가격을 입력합니다"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填入物品名称和价格"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "填入物品名稱和價格"
+          }
+        }
+      }
+    },
     "Fix My Name and Price" : {
       "comment" : "Item sheet menu, when others want the item too",
       "localizations" : {
@@ -8608,6 +8643,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "成員的更改不一致"
+          }
+        }
+      }
+    },
+    "From Item List" : {
+      "comment" : "Add an Item section with items read from the circle's pictures",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Item List"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お品書きから追加"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "판매 목록에서 추가"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从商品一览添加"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從商品一覽加入"
           }
         }
       }
