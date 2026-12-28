@@ -19,6 +19,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
     let favoriteColorLabels: [BookmarkColor: String]
     let onSelect: (Int) -> Void
     let onLongPress: (Int) -> Void
+    let zoomSource: ExploreCardZoomSource?
     let headerLayoutVersion: Int
     let header: Header
 
@@ -28,6 +29,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         favoriteColorLabels: [BookmarkColor: String],
         onSelect: @escaping (Int) -> Void,
         onLongPress: @escaping (Int) -> Void,
+        zoomSource: ExploreCardZoomSource? = nil,
         headerLayoutVersion: Int,
         @ViewBuilder header: () -> Header
     ) {
@@ -36,6 +38,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         self.favoriteColorLabels = favoriteColorLabels
         self.onSelect = onSelect
         self.onLongPress = onLongPress
+        self.zoomSource = zoomSource
         self.headerLayoutVersion = headerLayoutVersion
         self.header = header()
     }
@@ -115,6 +118,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
         UICollectionViewDelegate,
         UIGestureRecognizerDelegate,
         ExploreGalleryLayoutMetricsSource,
+        ExploreCardZoomGallery,
         ExploreTouchCancellingCollectionViewResizeDelegate
     {
         static var headerIdentifier: String { "ExploreGalleryHeader" }
@@ -275,6 +279,7 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
             horizontalSizeClass: UserInterfaceSizeClass?
         ) {
             self.collectionView = collectionView
+            parent.zoomSource?.gallery = self
             self.pinch = pinch
             // A finger that lands or lifts re-anchors in that same event.
             pinch.onTouchesChanged = { [weak self, weak pinch] in
@@ -706,6 +711,27 @@ struct ExploreGalleryCollection<Header: View>: UIViewRepresentable {
                 ExploreGalleryZoomProbe.shared?.count(.cardOpened)
             #endif
             parent.onSelect(circles[indexPath.item].id)
+        }
+
+        // MARK: The zoom of a circle page
+
+        /// Finds the card by its circle in the arrangement on screen: an
+        /// update of the list or another column count can have moved it
+        /// since the tap.
+        func takeCover(ofCircle circleID: Int) -> ExploreCardCoverView? {
+            guard !isZooming, let collectionView, let layout,
+                  let item = circles.firstIndex(where: { $0.id == circleID })
+            else { return nil }
+            // An update under the open page can still wait for its layout.
+            collectionView.layoutIfNeeded()
+            let section = ExploreGalleryLayout.section(forColumns: layout.restColumns)
+            guard let cell = collectionView.cellForItem(at: IndexPath(item: item, section: section))
+                as? ExploreGalleryCardCell
+            else { return nil }
+            let cover = cell.card.convert(cell.card.coverFrame, to: collectionView)
+            let visible = collectionView.bounds.inset(by: collectionView.adjustedContentInset)
+            guard cover.intersects(visible) else { return nil }
+            return cell.card.takeCoverView()
         }
 
         // MARK: Gestures

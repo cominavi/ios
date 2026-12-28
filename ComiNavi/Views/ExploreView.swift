@@ -107,6 +107,7 @@ struct ExploreView<EventDayHeader: View>: View {
     @Binding private var selectedDay: Int
     @State private var model: ExploreModel
     @State private var selectedCircle: ExploreCircle?
+    @State private var cardZoomSource = ExploreCardZoomSource()
     @State private var showsFilters = false
     @State private var showsFindCirclesFromX = false
     @State private var opensFindCirclesAfterFilters = false
@@ -192,6 +193,7 @@ struct ExploreView<EventDayHeader: View>: View {
                         tags: circle.tags,
                         favoriteColorLabelStore: favoriteColorLabelStore
                     )
+                    .zoomsOutOfExploreCard(cardZoomSource, circleID: circle.id)
                 }
             }
         }
@@ -257,7 +259,8 @@ struct ExploreView<EventDayHeader: View>: View {
                 favoriteColorLabels: favoriteColorLabelStore.customLabels,
                 headerLayoutVersion: galleryHeaderLayoutVersion,
                 lightboxController: lightboxController,
-                onSelect: { selectedCircle = $0 }
+                zoomSource: cardZoomSource,
+                onSelect: { open($0, fromCard: true) }
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
             }
@@ -272,12 +275,21 @@ struct ExploreView<EventDayHeader: View>: View {
                 model: model,
                 favoriteColorLabels: favoriteColorLabelStore.customLabels,
                 lightboxController: lightboxController,
-                onSelect: { selectedCircle = $0 }
+                onSelect: { open($0, fromCard: false) }
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
             }
             .ignoresSafeArea(.container, edges: .bottom)
         }
+    }
+
+    /// The results take touches again while a page zooms back into its card.
+    /// Until that page is gone a tap opens nothing: it would change the
+    /// circle of the page that is on its way out.
+    private func open(_ circle: ExploreCircle, fromCard: Bool) {
+        guard selectedCircle == nil else { return }
+        cardZoomSource.openedCircleID = fromCard ? circle.id : nil
+        selectedCircle = circle
     }
 
     private func scrollingHeader(horizontalPadding: CGFloat) -> some View {
@@ -956,6 +968,7 @@ private struct ExploreGallery<Header: View>: View {
     let favoriteColorLabels: [BookmarkColor: String]
     let headerLayoutVersion: Int
     let lightboxController: ExploreArtworkLightboxController
+    let zoomSource: ExploreCardZoomSource
     let onSelect: (ExploreCircle) -> Void
     let header: Header
 
@@ -965,6 +978,7 @@ private struct ExploreGallery<Header: View>: View {
         favoriteColorLabels: [BookmarkColor: String],
         headerLayoutVersion: Int,
         lightboxController: ExploreArtworkLightboxController,
+        zoomSource: ExploreCardZoomSource,
         onSelect: @escaping (ExploreCircle) -> Void,
         @ViewBuilder header: () -> Header
     ) {
@@ -973,6 +987,7 @@ private struct ExploreGallery<Header: View>: View {
         self.favoriteColorLabels = favoriteColorLabels
         self.headerLayoutVersion = headerLayoutVersion
         self.lightboxController = lightboxController
+        self.zoomSource = zoomSource
         self.onSelect = onSelect
         self.header = header()
     }
@@ -989,6 +1004,7 @@ private struct ExploreGallery<Header: View>: View {
                 onSelect(circle)
             },
             onLongPress: { circleID in openLightbox(circleID: circleID) },
+            zoomSource: zoomSource,
             headerLayoutVersion: headerLayoutVersion,
             header: { header }
         )
