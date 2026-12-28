@@ -1,5 +1,2 @@
-- Circle details: refreshes an open circle detail view automatically when new item list data becomes available.
-- Explore: moves list preparation and search indexing off the main thread to prevent temporary freezes.
-- Favorite Map: generates exported PDFs in the background so the app stays responsive.
-- Shared Plans: fixed a crash that could occur on iPad when focusing price or quantity input fields.
-- Fixed a temporary freeze when returning to the app with "Check Clipboard for Links" enabled.
+- Profile & "Find Circles from X": fixed a rare crash that could occur when laying out multi-line headers or row labels.
+- Shared Plans: automatically retries opening local storage after a temporary failure (such as resuming while the device is locked or waking in the background), and waits until local data has loaded before refreshing.
