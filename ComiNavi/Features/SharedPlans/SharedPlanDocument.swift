@@ -131,6 +131,8 @@ enum SharedPlanCirclePresence: Equatable, Sendable {
 actor SharedPlanAutomergeDocument {
     static let schemaVersion: Int64 = 1
     static let maximumMemoUTF8Bytes = 64 * 1_024
+    static let maximumItemNameLength = 80
+    static let maximumItemNameUTF8Bytes = 512
     static let maximumQuantity = 999
     static let maximumCircles = 2_000
     static let maximumOperations = 10_000
@@ -3685,7 +3687,8 @@ actor SharedPlanAutomergeDocument {
         )
         guard !need.requesterUserID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               normalizedItemName.isEmpty || (
-                  normalizedItemName.count <= 80 && normalizedItemName.utf8.count <= 512
+                  normalizedItemName.count <= Self.maximumItemNameLength
+                      && normalizedItemName.utf8.count <= Self.maximumItemNameUTF8Bytes
               ),
               need.unitPrice.map({ (0...9_999_999).contains($0) }) ?? true,
               need.buyerAllocations.keys.allSatisfy({

@@ -1,0 +1,122 @@
+#if DEBUG
+@testable import ComiNavi
+import XCTest
+
+@MainActor
+final class SharedPlanMenuItemTests: XCTestCase {
+    private let me = ScenarioCast.mika.userID
+    private let key = SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: ScenarioSeed.smycke)!
+
+    private func detail(_ scenario: AppScenario.Name = .signedIn) async -> SharedPlanCircleDetailModel {
+        let server = ScenarioSharedPlanServer(scenario: scenario, restLatency: .zero)
+        let store = SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(),
+            remote: server,
+            syncRequestAuthorizer: server,
+            syncConnector: server,
+            actorUserID: { ScenarioCast.mika.userID }
+        )
+        await store.refresh()
+        let detail = SharedPlanCircleDetailModel(
+            store: store, me: me, key: key, circleName: "Example", catalogDataSource: nil
+        )
+        await detail.load()
+        return detail
+    }
+
+    func testParsedOffers() throws {
+        XCTAssertNil(SharedPlanMenuItem(.init(name: "Card", isBonus: true)))
+        XCTAssertEqual(SharedPlanMenuItem(.init(name: "Card", priceJPY: 100, isBonus: true))?.unitPrice, 100)
+        for price in [nil, 0, -1] {
+            let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊", priceJPY: price)))
+            XCTAssertEqual(item.name, "新刊")
+            XCTAssertNil(item.unitPrice)
+        }
+        let set = try XCTUnwrap(SharedPlanMenuItem(.init(contents: [
+            .init(name: "Book", quantity: 1), .init(name: "Stand", quantity: 2),
+        ])))
+        XCTAssertEqual(set.name, "Book + Stand ×2")
+        XCTAssertEqual(SharedPlanMenuItem(.init(name: " "))?.name, String(localized: "Set"))
+    }
+
+    func testLongTitlesKeepVolumeNumbersAndFitThePlan() throws {
+        for word in ["新刊", "👨‍👩‍👧‍👦"] {
+            let title = String(repeating: word, count: 50) + " Vol. 2"
+            let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: title)))
+            XCTAssertTrue(item.name.hasSuffix("Vol. 2"))
+            XCTAssertLessThanOrEqual(item.name.count, 80)
+            XCTAssertLessThanOrEqual(item.name.utf8.count, 512)
+        }
+    }
+
+    func testFirstWantAndCircleShareABatchAndUndoNamesTheNewWant() throws {
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊", priceJPY: 500)))
+        let writes = try item.writes(at: key, circle: nil, me: me)
+        XCTAssertEqual(writes.mutations.count, 2)
+        XCTAssertEqual(writes.mutations.first, .setCirclePresence(key, .active))
+        guard case let .createNeed(need, circle) = writes.mutations.last else { return XCTFail() }
+        XCTAssertEqual(circle, key)
+        XCTAssertEqual(need, SharedPlanPurchaseNeed(
+            id: need.id, requesterUserID: me, itemName: "新刊", unitPrice: 500, wantedQuantity: 1
+        ))
+        XCTAssertEqual(writes.undoRecord().entries, [.createdCircle, .createdNeed(needID: need.id)])
+        XCTAssertEqual(writes.undoRecord(committed: 1).entries, [.createdCircle])
+    }
+
+    func testCreateThenQuickAddAndRepeatedTapOpensTheMatchingItem() async throws {
+        let detail = await detail()
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Ｂook 1", priceJPY: 900)))
+        detail.quickAdd(item)
+        guard case let .newPlan(pending) = detail.sheet else { return XCTFail("Expected New Plan") }
+        XCTAssertEqual(pending, item)
+        let plan = try await detail.store.createPlan(name: "Market", comiketNo: key.comiketNo)
+        detail.sheet = nil
+        detail.planCreated(plan.id, item: pending)
+        detail.sheetDismissed()
+        let same = try XCTUnwrap(SharedPlanMenuItem(.init(name: "book1", priceJPY: 800)))
+        await detail.quickAdd(same)?.value
+
+        let circle = try XCTUnwrap(detail.menuCircle(in: plan.id))
+        let reference = try XCTUnwrap(same.existing(in: circle, me: me))
+        guard case let .item(planID, opened) = detail.sheet else { return XCTFail("Expected item sheet") }
+        XCTAssertEqual(planID, plan.id)
+        XCTAssertEqual(opened, reference)
+        XCTAssertEqual(circle.items.flatMap(\.wants).map(\.itemName), [item.name])
+        XCTAssertEqual(circle.items.first?.listedPrice, 900)
+        XCTAssertEqual(try item.writes(at: key, circle: circle, me: me).steps.count, 1)
+        let record = try XCTUnwrap(detail.quickAddActions?.undoOffer?.record)
+        try await detail.store.undo(record, planID: plan.id, me: me)
+        XCTAssertNil(detail.menuCircle(in: plan.id))
+    }
+
+    func testUndoKeepsLaterAdditionsToTheCircle() async throws {
+        let detail = await detail()
+        let plan = try await detail.store.createPlan(name: "Market", comiketNo: key.comiketNo)
+        let book = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Book")))
+        let card = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Card")))
+        await detail.quickAdd(book)?.value
+        let record = try XCTUnwrap(detail.quickAddActions?.undoOffer?.record)
+        await detail.quickAdd(card)?.value
+        let kept = try await detail.store.undo(record, planID: plan.id, me: me)
+        XCTAssertTrue(kept)
+        let circle = try XCTUnwrap(detail.menuCircle(in: plan.id))
+        XCTAssertEqual(circle.items.map(\.name), ["Card"])
+    }
+
+    func testOtherPlanAndOtherMembersWants() async throws {
+        let detail = await detail(.team)
+        let planID = ScenarioSeed.planA.id
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊セット", priceJPY: 1500)))
+        await detail.quickAdd(item, to: planID)?.value
+        guard case let .item(opened, _) = detail.sheet else { return XCTFail("Mika already wants this set") }
+        XCTAssertEqual(opened, planID)
+        XCTAssertNil(detail.quickAddActions)
+        let another = ScenarioSeed.planB.id
+        await detail.quickAdd(item, to: another)?.value
+        XCTAssertEqual(detail.quickAddActions?.planID, another)
+        let circle = try XCTUnwrap(detail.menuCircle(in: another))
+        XCTAssertNotNil(item.existing(in: circle, me: me))
+        XCTAssertNil(item.existing(in: circle, me: ScenarioCast.aoi.userID))
+    }
+}
+#endif
