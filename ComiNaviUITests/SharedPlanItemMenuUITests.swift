@@ -24,10 +24,13 @@ final class SharedPlanItemMenuUITests: XCTestCase {
         XCTAssertFalse(confirm.isEnabled)
 
         // Selecting a row fills both fields but leaves the want uncommitted.
+        let selectedName = try XCTUnwrap(plus.value as? String)
+        XCTAssertFalse(selectedName.isEmpty)
+        XCTAssertTrue(book.label.contains(selectedName))
         book.tap()
         let name = app.textFields["shared-plan-add-item-name"]
         let price = app.textFields["shared-plan-add-item-price"]
-        XCTAssertEqual(name.value as? String, "畑のある暮らし")
+        XCTAssertEqual(name.value as? String, selectedName)
         XCTAssertEqual(price.value as? String, "500")
         XCTAssertTrue(confirm.isEnabled)
         app.buttons["shared-plan-add-item-cancel"].tap()
