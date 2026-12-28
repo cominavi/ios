@@ -16,6 +16,11 @@ final class CircleItemListView: UIView {
     /// The rows after the first `collapsedCount`, with their dividers.
     private var foldedRows: [UIView] = []
     private var isExpanded = false
+    private var itemRows: [CircleItemRow] = []
+
+    func update(plan: CircleItemPlan?) {
+        for row in itemRows { row.update(plan: plan) }
+    }
 
     init(list: ShinagakiItemList, postID: String) {
         super.init(frame: .zero)
@@ -24,7 +29,9 @@ final class CircleItemListView: UIView {
         rows.alignment = .fill
         rows.spacing = Spacing.small
         for (index, item) in list.items.enumerated() {
-            var views: [UIView] = [CircleItemRow(item: item)]
+            let row = CircleItemRow(item: item, id: "shinagaki-plan-\(postID)-\(index)")
+            itemRows.append(row)
+            var views: [UIView] = [row]
             if index > 0 { views.insert(Self.divider(), at: 0) }
             views.forEach(rows.addArrangedSubview)
             if list.items.count > Self.longestFullList, index >= Self.collapsedCount {
@@ -146,14 +153,21 @@ extension UIScrollView {
 
 /// One item or set: the name with a "New" mark and the price at the trailing
 /// edge, and under them what a set contains and what comes with it. At
-/// accessibility sizes the price goes under the name. One accessibility
-/// element.
+/// accessibility sizes the price goes under the name. VoiceOver reads the
+/// description together and the optional plan button separately.
 @MainActor
 private final class CircleItemRow: UIView {
     /// The name and the price.
     private let title = UIStackView()
 
-    init(item: ShinagakiItemList.Item) {
+    private let row = UIStackView()
+    private let purchase: SharedPlanMenuItem?
+    private let buttonID: String
+    private var button: UIButton?
+
+    init(item: ShinagakiItemList.Item, id: String) {
+        purchase = SharedPlanMenuItem(item)
+        buttonID = id
         super.init(frame: .zero)
         let name = item.name ?? String(localized: "Set", comment: "Several items sold together; shown when the item list gives the set no name")
         let new = String(localized: "New", comment: "Mark after an item's name: first sold at this Comiket")
@@ -183,28 +197,51 @@ private final class CircleItemRow: UIView {
             )
             column.addArrangedSubview(label)
         }
-        column.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(column)
+        row.alignment = .center
+        row.spacing = Spacing.small
+        row.addArrangedSubview(column)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
         NSLayoutConstraint.activate([
-            column.topAnchor.constraint(equalTo: topAnchor),
-            column.bottomAnchor.constraint(equalTo: bottomAnchor),
-            column.leadingAnchor.constraint(equalTo: leadingAnchor),
-            column.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor),
+            row.leadingAnchor.constraint(equalTo: leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
         updateAxis()
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: CircleItemRow, _) in
             view.updateAxis()
         }
 
-        isAccessibilityElement = true
-        accessibilityTraits = .staticText
-        accessibilityLabel = ([name, item.isNew ? new : nil, price].compactMap(\.self) + details)
+        column.isAccessibilityElement = true
+        column.accessibilityTraits = .staticText
+        column.accessibilityLabel = ([name, item.isNew ? new : nil, price].compactMap(\.self) + details)
             .joined(separator: ", ")
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
+    }
+
+    func update(plan: CircleItemPlan?) {
+        guard let purchase, let plan else {
+            button?.removeFromSuperview()
+            button = nil
+            return
+        }
+        if button == nil {
+            let control = UIButton(type: .system)
+            control.accessibilityIdentifier = buttonID
+            let height = control.heightAnchor.constraint(equalToConstant: 44)
+            // The stack collapses hidden rows to zero when the list folds.
+            height.priority = .defaultHigh
+            NSLayoutConstraint.activate([control.widthAnchor.constraint(equalToConstant: 44), height])
+            control.setPreferredSymbolConfiguration(.init(pointSize: 22, weight: .medium), forImageIn: .normal)
+            row.addArrangedSubview(control)
+            button = control
+        }
+        if let button { plan.configure(button, for: purchase) }
     }
 
     private func updateAxis() {

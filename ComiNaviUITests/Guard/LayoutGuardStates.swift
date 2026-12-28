@@ -72,6 +72,19 @@ enum LayoutGuardStates {
             note: "The item sheet expanded to show the active buyers and quantity controls"
         ),
         BaselineState(
+            "G10-circle-quick-add", .circleEnrichment,
+            .launch(BaselineCircleStates.circle("team", 9721, enrichment: true)),
+            steps: [
+                .scrollUntilVisible(.id("shinagaki-plan-182000000000000001-3")),
+                .tap(.id("shinagaki-plan-182000000000000001-3")),
+                .wait(.id("shared-plan-undo")),
+                .waitGone(.id("shared-plan-undo")),
+                .scrollUntilVisible(.id("shinagaki-plan-182000000000000001-4")),
+            ],
+            mask: .none, settle: BaselineCircleStates.scrolled, layoutSensitive: true,
+            note: "The parsed list with one item already wanted and the other rows available to add"
+        ),
+        BaselineState(
             "G30-plan-from-item-list", .guardCases,
             .launch(BaselineSweepStates.plans(
                 "summer-run", ready: BaselineSweepStates.boardReady,
