@@ -118,6 +118,23 @@ struct SharedPlanBoard: Equatable, Sendable {
 
         var canAddMark: Bool { communicationFieldCount < SharedPlanBoard.markFieldBudget }
 
+        /// Renaming can also split a different item by price, or leave a
+        /// former price group on its own. Its marks need to follow it too.
+        func itemHashes(afterEditing edited: Item, name: String, price: Int?) -> [String: String] {
+            let newKey = SharedPlanItemKey.key(for: name)
+            let affected = items.filter { $0.key == edited.key || $0.key == newKey }
+            let groups = Dictionary(grouping: affected) { $0.hash == edited.hash ? newKey : $0.key }
+            var hashes: [String: String] = [:]
+            for (key, group) in groups {
+                let prices = group.map { $0.hash == edited.hash ? price : $0.listedPrice }
+                let split = SharedPlanItemKey.PriceSplit(prices)
+                for (item, listedPrice) in zip(group, prices) {
+                    hashes[item.hash] = SharedPlanItemKey.hash(key: key, splitPrice: split.price(for: listedPrice))
+                }
+            }
+            return hashes
+        }
+
         func items(in lens: Lens) -> [Item] {
             lens == .all ? items : items.filter { $0.lenses.contains(lens) }
         }
@@ -565,18 +582,10 @@ private struct CircleDerivation {
         var groups: [Group] = []
         for key in keys {
             let keyed = wantsByKey[key] ?? []
-            var prices: [Int] = []
-            for price in keyed.compactMap(\.unitPrice) where !prices.contains(price) {
-                prices.append(price)
-            }
-            guard prices.count >= 2 else {
-                groups.append(Group(key: key, splitPrice: nil, wants: keyed))
-                continue
-            }
+            let priceSplit = SharedPlanItemKey.PriceSplit(keyed.map(\.unitPrice))
             var split: [Group] = []
-            let oldestPrice = keyed.first?.unitPrice ?? prices[0]
             for want in keyed {
-                let price = want.unitPrice ?? oldestPrice
+                let price = priceSplit.price(for: want.unitPrice)
                 if let index = split.firstIndex(where: { $0.splitPrice == price }) {
                     split[index].wants.append(want)
                 } else {

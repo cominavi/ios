@@ -119,6 +119,20 @@ final class SharedPlanBoardTests: XCTestCase {
         XCTAssertEqual(items[4].hash, SharedPlanItemKey.hash(key: "newbook", splitPrice: nil))
     }
 
+    func testRenamingOnePriceGroupChangesTheHashesAtBothNames() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Set", price: 500, by: "aoi")
+        try await plan.want("Set", price: 800, by: "ren")
+        try await plan.want("Book", price: 900, by: "hina")
+        let circle = try await plan.board(me: "mika").circles[0]
+        let hashes = circle.itemHashes(afterEditing: circle.items[0], name: "BOOK", price: 600)
+        XCTAssertEqual(hashes, [
+            circle.items[0].hash: SharedPlanItemKey.hash(key: "book", splitPrice: 600),
+            circle.items[1].hash: SharedPlanItemKey.hash(key: "set", splitPrice: nil),
+            circle.items[2].hash: SharedPlanItemKey.hash(key: "book", splitPrice: 900),
+        ])
+    }
+
     func testPricePaidReplacesTheListedPrice() async throws {
         let plan = try await BoardPlan()
         _ = try await plan.want("新刊", price: 500, by: "aoi")

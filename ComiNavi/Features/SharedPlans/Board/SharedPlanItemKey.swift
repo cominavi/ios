@@ -8,6 +8,21 @@ import Foundation
 /// differently would lose each other's marks. `SharedPlanItemKeyTests`
 /// locks the rules with vectors.
 enum SharedPlanItemKey {
+    /// The board and writes that move marks must agree on when to include
+    /// the price in the hash. Unpriced wants follow the first known price.
+    struct PriceSplit {
+        private let first: Int?
+
+        init(_ prices: [Int?]) {
+            let known = prices.compactMap { $0 }
+            first = Set(known).count > 1 ? known.first : nil
+        }
+
+        func price(for listedPrice: Int?) -> Int? {
+            first.map { listedPrice ?? $0 }
+        }
+    }
+
     /// NFKC, then every `White_Space` character removed, then the Unicode
     /// default lowercase mapping, then NFC.
     static func key(for name: String) -> String {
