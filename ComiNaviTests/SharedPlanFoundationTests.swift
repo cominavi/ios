@@ -976,15 +976,15 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(item.wanted, 2)
         XCTAssertEqual(item.bought, 0)
         XCTAssertEqual(item.buyerUserIDs, [peer])
-        try await roundTrip(Planner.changeQuantity(of: want, to: 2, in: group, me: me))
+        try await roundTrip(Planner.changeQuantity(of: want, to: 2, in: group))
         try await roundTrip(Planner.setSoldOut(item, true, in: group))
         try await roundTrip(Planner.setPricePaid(item, yen: 500, in: group))
         try await roundTrip(Planner.setEverythingSoldOut(true, in: group))
-        try await roundTrip(Planner.removeMyWant(want, item: item, in: group, me: me))
+        try await roundTrip(Planner.removeWant(want, item: item, in: group))
         try await roundTrip(Planner.editNameAndPrice(
-            of: want, item: item, in: group, name: "新刊", price: 500, me: me
+            of: item, in: group, name: "新刊", price: 500
         ))
-        try await roundTrip(Planner.meToo(item: item, in: group, me: me))
+        try await roundTrip(Planner.addWant(for: me, item: item, in: group, board: reset))
         let restored = try await board()
         XCTAssertEqual(restored.circles.first?.items.first?.wanted, 2)
         XCTAssertEqual(restored.circles.first?.items.first?.bought, 0)

@@ -9,7 +9,7 @@ final class SharedPlanDecisionPromptTests: XCTestCase {
 
     // MARK: Questions for a person
 
-    func testOverClaimedOffersOneChoicePerBuyerAndBothOnlyToTheWanter() async throws {
+    func testOverClaimedOffersOneChoicePerBuyerAndBothToAnyEditor() async throws {
         let plan = try await BoardPlan()
         let need = try await plan.want("新作カードゲーム", by: "aoi")
         try await plan.claim(need, buyer: "ren", 1, by: "ren")
@@ -19,15 +19,14 @@ final class SharedPlanDecisionPromptTests: XCTestCase {
         let decision = try XCTUnwrap(mika.decisions.first)
         XCTAssertNotNil(decision.happenedAt, "the sentence can say when they claimed it")
         let prompt = Prompt.make(decision, board: mika, subject: .init(itemName: "新作カードゲーム", circleName: "全部アイツのせい"))
-        XCTAssertEqual(prompt.choices.map(\.action), [.keepBuyer("ren"), .keepBuyer("sora")])
-        XCTAssertEqual(prompt.choices.map(\.faceUserIDs), [["ren"], ["sora"]])
+        XCTAssertEqual(prompt.choices.map(\.action), [.keepBuyer("ren"), .keepBuyer("sora"), .wantEvery(2)])
+        XCTAssertEqual(prompt.choices.map(\.faceUserIDs), [["ren"], ["sora"], ["ren", "sora"]])
 
         let aoi = try await plan.board(me: "aoi")
         let wanterPrompt = Prompt.make(try XCTUnwrap(aoi.decisions.first), board: aoi, subject: .init(itemName: "新作カードゲーム", circleName: ""))
         XCTAssertEqual(
             wanterPrompt.choices.map(\.action),
-            [.keepBuyer("ren"), .keepBuyer("sora"), .wantEvery(2)],
-            "only the wanter can keep both by wanting two"
+            [.keepBuyer("ren"), .keepBuyer("sora"), .wantEvery(2)]
         )
     }
 

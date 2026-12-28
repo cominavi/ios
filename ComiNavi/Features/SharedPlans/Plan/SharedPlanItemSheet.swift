@@ -13,22 +13,17 @@ struct SharedPlanItemSheet: View {
     let reference: SharedPlanItemReference
 
     @State private var actions: SharedPlanActionCenter
-    @State private var editing: EditTarget?
+    @State private var editing = false
+    @State private var visibleNeedIDs: Set<UUID> = []
     @State private var showsUnsentChanges = false
     @State private var isRetrying = false
     @State private var retryFailure: String?
-    @State private var correctsBoughtCount = false
     @State private var decide: SharedPlanDecideReference?
     /// The bottom bar's measured height. At accessibility sizes its
     /// capsules stack and grow, and the toast must clear them.
     @State private var barHeight: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private struct EditTarget: Identifiable {
-        let want: SharedPlanBoard.Want
-        var id: UUID { want.needID }
-    }
 
     init(model: SharedPlanPlanModel, reference: SharedPlanItemReference) {
         self.model = model
@@ -43,7 +38,13 @@ struct SharedPlanItemSheet: View {
     private var board: SharedPlanBoard? { model.board }
     private var circle: SharedPlanBoard.Circle? { board?.circle(reference.wcID) }
     private var item: SharedPlanBoard.Item? {
-        circle?.items.first { $0.hash == reference.hash }
+        // A shared rename changes the hash. Keep following the same want
+        // through the edit and its Undo instead of showing a removed item.
+        if !visibleNeedIDs.isEmpty,
+           let current = circle?.items.first(where: { $0.wants.contains { visibleNeedIDs.contains($0.needID) } }) {
+            return current
+        }
+        return circle?.items.first { $0.hash == reference.hash }
     }
 
     var body: some View {
@@ -68,26 +69,19 @@ struct SharedPlanItemSheet: View {
         // The toast sits above the bottom bar: the capsule row, 50 pt and
         // its 8 pt margin, and the reason line above it.
         .sharedPlanActions(actions, toastClearance: toastClearance)
-        .sheet(item: $editing) { target in
+        .onChange(of: item?.wants.map(\.needID), initial: true) { _, ids in
+            if let ids { visibleNeedIDs = Set(ids) }
+        }
+        .sheet(isPresented: $editing) {
             if let item, let circle {
-                SharedPlanEditNameSheet(
-                    want: target.want,
-                    item: item,
-                    isOnlyWant: item.wants.count == 1
-                ) { name, price in
-                    actions.editNameAndPrice(of: target.want, item: item, in: circle, name: name, price: price)
+                SharedPlanEditNameSheet(item: item) { name, price in
+                    actions.editNameAndPrice(of: item, in: circle, name: name, price: price)
                 }
+                .disabled(!canEdit)
             }
         }
         .sheet(item: $decide) { reference in
             SharedPlanDecideSheet(model: model, actions: actions, decisionID: reference.id)
-        }
-        .sheet(isPresented: $correctsBoughtCount) {
-            if let item, let circle, let board {
-                SharedPlanCorrectCountSheet(item: item, board: board) { want, quantity in
-                    actions.correctBoughtCount(of: want, to: quantity, in: circle)
-                }
-            }
         }
     }
 
@@ -124,9 +118,8 @@ struct SharedPlanItemSheet: View {
         return name + SharedPlanText.separator + space
     }
 
-    /// The shorter detent fits the summary, a few wants and the bottom
-    /// capsule; `.medium` hid the want the capsule acts on (§5.6).
-    static let detents: Set<PresentationDetent> = [.fraction(0.64), .large]
+    /// Leave room for both counts and the first buyer on a one-want item.
+    static let detents: Set<PresentationDetent> = [.fraction(0.8), .large]
 
     private var canEdit: Bool {
         disabledReason == nil
@@ -307,14 +300,32 @@ struct SharedPlanItemSheet: View {
     ) -> some View {
         Section {
             ForEach(item.wants) { want in
-                if want.requesterUserID == board.me {
-                    myWant(want, item: item, circle: circle, board: board)
-                } else {
-                    wantRow(want, board: board)
+                wantRow(want, item: item, circle: circle, board: board)
+            }
+            let requesters = Set(item.wants.map(\.requesterUserID))
+            let others = board.activeMembers.filter { $0.userID != board.me && !requesters.contains($0.userID) }
+            if !others.isEmpty {
+                Menu {
+                    ForEach(others) { member in
+                        Button {
+                            actions.addWant(for: member.userID, item: item, in: circle)
+                        } label: {
+                            Text(verbatim: member.displayName)
+                        }
+                    }
+                } label: {
+                    Label {
+                        Text("Add for Someone…", tableName: "SharedPlans", comment: "Item sheet: choose a teammate to add a want for")
+                    } icon: {
+                        Image(systemName: "person.badge.plus")
+                    }
+                    .foregroundStyle(Color.sharedPlanAccentText)
                 }
+                .accessibilityIdentifier("shared-plan-add-for-someone")
+                .disabled(!canEdit)
             }
             // When I Want This Too is the bottom action, it is not repeated here.
-            if SharedPlanBoardRows.showsMeToo(item, in: circle, me: board.me),
+            if let me = board.me, !requesters.contains(me),
                nextStep(item: item, circle: circle, board: board) != .wantToo {
                 Button {
                     actions.meToo(item, in: circle)
@@ -333,77 +344,79 @@ struct SharedPlanItemSheet: View {
         }
     }
 
-    private func wantRow(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> some View {
-        HStack(spacing: 12) {
-            SharedPlanFace(member: board.member(want.requesterUserID), size: 32)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: SharedPlanText.name(want.requesterUserID, in: board))
-                    .font(.body)
-                Text(verbatim: SharedPlanText.wantLine(want, in: board))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            if let suffix = SharedPlanText.quantitySuffix(want.wanted) {
-                Text(verbatim: suffix)
-                    .font(.body.monospacedDigit())
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func myWant(
+    private func wantRow(
         _ want: SharedPlanBoard.Want,
         item: SharedPlanBoard.Item,
         circle: SharedPlanBoard.Circle,
         board: SharedPlanBoard
     ) -> some View {
-        Group {
+        let name = SharedPlanText.name(want.requesterUserID, in: board)
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(spacing: 16))
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
                 SharedPlanFace(member: board.member(want.requesterUserID), size: 32)
-                // A disabled system stepper still draws its + at full
-                // strength, so a read-only sheet shows the quantity alone;
-                // the reason sits above the bottom capsule.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: name)
+                    Text(verbatim: SharedPlanText.wantLine(want, in: board))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
                 if canEdit {
-                    Stepper(
-                        value: Binding(
-                            get: { want.wanted },
-                            set: { actions.changeQuantity(of: want, to: $0, item: item, in: circle) }
-                        ),
-                        in: max(1, want.bought) ... SharedPlanWritePlanner.maximumQuantity
-                    ) {
-                        myQuantity(want, board: board)
+                    Button(role: .destructive) {
+                        actions.removeWant(want, item: item, in: circle)
+                    } label: {
+                        Image(systemName: "trash").frame(width: 44, height: 44)
                     }
-                    .accessibilityIdentifier("shared-plan-my-quantity")
-                } else {
-                    myQuantity(want, board: board)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("shared-plan-my-quantity")
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(want.requesterUserID == board.me
+                        ? Text("Remove My Want", tableName: "SharedPlans", comment: "Button")
+                        : Text("Remove \(name)'s Want", tableName: "SharedPlans", comment: "Remove one teammate's want"))
+                    .accessibilityIdentifier("shared-plan-remove-want-\(want.needID)")
                 }
             }
-            // Once something is bought for you, the stepper's subtitle says
-            // by whom and its minimum keeps the count; there is no removal.
-            if want.bought == 0 {
-                Button(role: .destructive) {
-                    actions.removeMyWant(want, item: item, in: circle)
-                } label: {
-                    Text("Remove My Want", tableName: "SharedPlans", comment: "Button")
-                }
-                .disabled(!canEdit)
+            layout {
+                countControl(
+                    .wanted, name: name, quantity: want.wanted,
+                    range: 1 ... SharedPlanWritePlanner.maximumQuantity, want: want, item: item, circle: circle
+                )
+                countControl(
+                    .bought, name: name, quantity: want.bought,
+                    range: 0 ... want.wanted, want: want, item: item, circle: circle
+                )
             }
         }
     }
 
-    private func myQuantity(_ want: SharedPlanBoard.Want, board: SharedPlanBoard) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("You · ×\(want.wanted)", tableName: "SharedPlans", comment: "Item sheet: your quantity")
-                .font(.body)
-                .contentTransition(.numericText(value: Double(want.wanted)))
-            Text(verbatim: SharedPlanText.wantLine(want, in: board))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+    private func countControl(
+        _ count: SharedPlanActionCenter.Count, name: String, quantity: Int, range: ClosedRange<Int>,
+        want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, circle: SharedPlanBoard.Circle
+    ) -> some View {
+        let label = count == .wanted
+            ? Text("Wanted \(quantity)", tableName: "SharedPlans", comment: "Item sheet: number wanted")
+            : Text("Bought \(quantity)", tableName: "SharedPlans", comment: "Item sheet: number bought")
+        return VStack(spacing: 4) {
+            label.font(.subheadline.weight(.medium)).monospacedDigit()
+                .contentTransition(.numericText(value: Double(quantity)))
+            if canEdit {
+                Stepper(value: Binding(
+                    get: { quantity },
+                    set: { actions.adjust(count, by: $0 - quantity, for: want, item: item, in: circle) }
+                ), in: range) {
+                    if count == .wanted {
+                        Text("Wanted by \(name)", tableName: "SharedPlans", comment: "Who wants the item")
+                    } else {
+                        Text("Bought for \(name)", tableName: "SharedPlans", comment: "How many were bought for this member")
+                    }
+                }
+                .labelsHidden()
+                .accessibilityValue(Text(verbatim: quantity.formatted()))
+                .accessibilityIdentifier("shared-plan-\(count)-\(want.needID)")
+            }
         }
+        .frame(maxWidth: .infinity)
     }
 
     private func buyingSection(
@@ -412,10 +425,7 @@ struct SharedPlanItemSheet: View {
         board: SharedPlanBoard
     ) -> some View {
         // Keep the rows in place while people tap + on several of them.
-        let members = board.members.values.filter(\.isActive).sorted {
-            ($0.userID == board.me ? 0 : 1, $0.colorIndex, $0.userID)
-                < ($1.userID == board.me ? 0 : 1, $1.colorIndex, $1.userID)
-        }
+        let members = board.activeMembers
         let quantities = item.buyerQuantities
         return Section {
             ForEach(members) { member in
@@ -526,9 +536,9 @@ struct SharedPlanItemSheet: View {
             SheetCloseButton { dismiss() }
         }
         ToolbarItem(placement: .primaryAction) {
-            if let board, let item, let circle {
+            if let item, let circle {
                 Menu {
-                    moreMenu(item: item, circle: circle, board: board)
+                    moreMenu(item: item, circle: circle)
                 } label: {
                     Label {
                         Text("More", tableName: "SharedPlans", comment: "Menu button")
@@ -542,25 +552,18 @@ struct SharedPlanItemSheet: View {
     }
 
     @ViewBuilder
-    private func moreMenu(
-        item: SharedPlanBoard.Item,
-        circle: SharedPlanBoard.Circle,
-        board: SharedPlanBoard
-    ) -> some View {
-        if let mine = item.wants.first(where: { $0.requesterUserID == board.me }) {
-            Button {
-                editing = EditTarget(want: mine)
-            } label: {
-                Label {
-                    item.wants.count == 1
-                        ? Text("Edit Name and Price", tableName: "SharedPlans", comment: "Item sheet menu")
-                        : Text("Fix My Name and Price", tableName: "SharedPlans", comment: "Item sheet menu, when others want the item too")
-                } icon: {
-                    Image(systemName: "pencil")
-                }
+    private func moreMenu(item: SharedPlanBoard.Item, circle: SharedPlanBoard.Circle) -> some View {
+        Button {
+            editing = true
+        } label: {
+            Label {
+                Text("Edit Name and Price", tableName: "SharedPlans", comment: "Item sheet menu")
+            } icon: {
+                Image(systemName: "pencil")
             }
-            .disabled(!canEdit)
         }
+        .accessibilityIdentifier("shared-plan-edit-item")
+        .disabled(!canEdit)
         if item.soldOut != nil {
             Button {
                 actions.setSoldOut(item, in: circle, false)
@@ -574,33 +577,14 @@ struct SharedPlanItemSheet: View {
             .disabled(!canEdit)
             .accessibilityIdentifier("shared-plan-item-available-again")
         }
-        if item.bought > 0 || item.wants.contains(where: { $0.bought > 0 }) {
-            Button {
-                correctsBoughtCount = true
-            } label: {
-                Label {
-                    Text("Correct Bought Count…", tableName: "SharedPlans", comment: "Item sheet menu")
-                } icon: {
-                    Image(systemName: "number")
-                }
-            }
-            .disabled(!canEdit)
-        }
         Divider()
-        let anyBought = item.wants.contains { $0.bought > 0 }
         Button(role: .destructive) {
             actions.removeForEveryone(item, in: circle)
         } label: {
-            // A menu row shows a second Text as its subtitle only when the
-            // Texts are the label's direct children; inside a Label's title
-            // the reason is dropped and the row is greyed out with no why.
             Text("Remove for Everyone…", tableName: "SharedPlans", comment: "Item sheet menu")
-            if anyBought {
-                Text("Already bought, so it stays.", tableName: "SharedPlans", comment: "Error: a bought item cannot be removed")
-            }
             Image(systemName: "trash")
         }
-        .disabled(!canEdit || anyBought)
+        .disabled(!canEdit)
     }
 
     // MARK: Removed
@@ -908,23 +892,16 @@ private struct SharedPlanPrimaryButtonSurface: ViewModifier {
 
 // MARK: Edit Name and Price
 
-/// "Edit Name and Price" / "Fix My Name and Price" (§3.4): your own want.
-struct SharedPlanEditNameSheet: View {
-    let want: SharedPlanBoard.Want
-    let item: SharedPlanBoard.Item
-    let isOnlyWant: Bool
+private struct SharedPlanEditNameSheet: View {
     let save: (String, Int?) -> Void
     @State private var name: String
     @State private var price: String
     @Environment(\.dismiss) private var dismiss
 
-    init(want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, isOnlyWant: Bool, save: @escaping (String, Int?) -> Void) {
-        self.want = want
-        self.item = item
-        self.isOnlyWant = isOnlyWant
+    init(item: SharedPlanBoard.Item, save: @escaping (String, Int?) -> Void) {
         self.save = save
-        _name = State(initialValue: want.itemName)
-        _price = State(initialValue: want.unitPrice.map(String.init) ?? "")
+        _name = State(initialValue: item.sourceName)
+        _price = State(initialValue: item.listedPrice.map(String.init) ?? "")
     }
 
     var body: some View {
@@ -934,10 +911,9 @@ struct SharedPlanEditNameSheet: View {
                     TextField(text: $name) {
                         Text("Item name", tableName: "SharedPlans", comment: "Placeholder")
                     }
+                    .accessibilityIdentifier("shared-plan-edit-name")
                 } footer: {
-                    if !isOnlyWant {
-                        Text("Your want moves to its own row unless the new name matches.", tableName: "SharedPlans", comment: "Footer of Fix My Name and Price")
-                    }
+                    Text("The name and price change for everyone.", tableName: "SharedPlans", comment: "All wants share the edited item details")
                 }
                 Section {
                     HStack(spacing: 4) {
@@ -946,14 +922,13 @@ struct SharedPlanEditNameSheet: View {
                             Text("Optional", tableName: "SharedPlans", comment: "Placeholder of the price field")
                         }
                         .keyboardType(SharedPlanDigitsKeyboard.current)
+                        .accessibilityIdentifier("shared-plan-edit-price")
                     }
                 } header: {
                     Text("Price", tableName: "SharedPlans", comment: "Section header")
                 }
             }
-            .navigationTitle(isOnlyWant
-                ? String(localized: "Edit Name and Price", table: "SharedPlans", comment: "Item sheet menu")
-                : String(localized: "Fix My Name and Price", table: "SharedPlans", comment: "Item sheet menu, when others want the item too"))
+            .navigationTitle(String(localized: "Edit Name and Price", table: "SharedPlans", comment: "Item sheet menu"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -972,63 +947,6 @@ struct SharedPlanEditNameSheet: View {
                         Text("Save", tableName: "SharedPlans", comment: "Button")
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-            }
-        }
-        .sharedPlanSheetDetents([.medium])
-    }
-}
-
-// MARK: Correct Bought Count
-
-/// One stepper per want: "Aoi · Bought 1 of 2" (§3.4).
-struct SharedPlanCorrectCountSheet: View {
-    let item: SharedPlanBoard.Item
-    let board: SharedPlanBoard
-    let save: (SharedPlanBoard.Want, Int) -> Void
-    @State private var counts: [UUID: Int]
-    @Environment(\.dismiss) private var dismiss
-
-    init(item: SharedPlanBoard.Item, board: SharedPlanBoard, save: @escaping (SharedPlanBoard.Want, Int) -> Void) {
-        self.item = item
-        self.board = board
-        self.save = save
-        _counts = State(initialValue: Dictionary(uniqueKeysWithValues: item.wants.map { ($0.needID, $0.bought) }))
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(item.wants) { want in
-                    let count = counts[want.needID] ?? want.bought
-                    Stepper(value: Binding(
-                        get: { count },
-                        set: { counts[want.needID] = $0 }
-                    ), in: 0 ... want.wanted) {
-                        Text("\(SharedPlanText.name(want.requesterUserID, in: board)) · Bought \(count) of \(want.wanted)", tableName: "SharedPlans", comment: "Correct Bought Count row")
-                            .contentTransition(.numericText(value: Double(count)))
-                    }
-                }
-            }
-            .navigationTitle(String(localized: "Correct Bought Count…", table: "SharedPlans", comment: "Item sheet menu"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        dismiss()
-                    } label: {
-                        Text("Cancel", tableName: "SharedPlans", comment: "Button")
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button {
-                        for want in item.wants where counts[want.needID] != want.bought {
-                            save(want, counts[want.needID] ?? want.bought)
-                        }
-                        dismiss()
-                    } label: {
-                        Text("Save", tableName: "SharedPlans", comment: "Button")
-                    }
                 }
             }
         }

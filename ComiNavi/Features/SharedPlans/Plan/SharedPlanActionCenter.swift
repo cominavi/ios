@@ -260,10 +260,43 @@ final class SharedPlanActionCenter {
 
     // MARK: Other verbs
 
+    @discardableResult
+    private func editItem(
+        _ item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        undo message: String,
+        plan: @escaping (SharedPlanBoard.Item, SharedPlanBoard.Circle, SharedPlanBoard) throws -> SharedPlanWritePlan
+    ) -> Task<Bool, Never> {
+        Task {
+            await send(undo: message) {
+                try await store.performItemEdit(
+                    wcID: circle.key.wcID, itemHash: item.hash, planID: planID, plan: plan
+                )
+            }
+        }
+    }
+
     func meToo(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
         guard let me else { return }
-        run(undo: String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too"), feedback: .selection) {
-            try SharedPlanWritePlanner.meToo(item: item, in: circle, me: me)
+        addWant(for: me, item: item, in: circle)
+    }
+
+    /// The add sheet waits for the write before dismissing.
+    @discardableResult
+    func addWant(
+        for requester: String, item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle
+    ) -> Task<Bool, Never>? {
+        guard let board = board() else { return nil }
+        let name = SharedPlanText.name(requester, in: board)
+        let message = requester == board.me
+            ? String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too")
+            : String(localized: "Added \(item.name) for \(name)", table: "SharedPlans", comment: "Undo toast with item and requester")
+        selectionFeedback += 1
+        return editItem(item, in: circle, undo: message) { item, circle, board in
+            guard !item.wants.contains(where: { $0.requesterUserID == requester }) else {
+                return SharedPlanWritePlan(circle: circle.key)
+            }
+            return try SharedPlanWritePlanner.addWant(for: requester, item: item, in: circle, board: board)
         }
     }
 
@@ -282,12 +315,8 @@ final class SharedPlanActionCenter {
     ) {
         selectionFeedback += 1
         let message = String(localized: "Updated buyers", table: "SharedPlans", comment: "Undo toast after changing who buys an item or how many")
-        Task {
-            await send(undo: message) {
-                try await store.performBuyerEdit(
-                    edit, buyer: buyer, wcID: circle.key.wcID, itemHash: item.hash, planID: planID
-                )
-            }
+        editItem(item, in: circle, undo: message) { item, circle, board in
+            try SharedPlanWritePlanner.editBuyer(buyer, edit, of: item, in: circle, board: board)
         }
     }
 
@@ -400,88 +429,71 @@ final class SharedPlanActionCenter {
         }
     }
 
-    func changeQuantity(
-        of want: SharedPlanBoard.Want,
-        to quantity: Int,
-        item: SharedPlanBoard.Item,
-        in circle: SharedPlanBoard.Circle
+    enum Count { case wanted, bought }
+
+    func adjust(
+        _ count: Count, by delta: Int,
+        for want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle
     ) {
-        guard let board = board(), let me = board.me else { return }
-        let write = { [weak self] in
-            self?.run(undo: String(localized: "Changed how many you want", table: "SharedPlans", comment: "Undo toast after changing your quantity")) {
-                try SharedPlanWritePlanner.changeQuantity(of: want, to: quantity, in: circle, me: me)
+        let message = count == .wanted
+            ? String(localized: "Updated wanted quantity", table: "SharedPlans", comment: "Undo toast for a want quantity change")
+            : String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")
+        editItem(item, in: circle, undo: message) { item, circle, _ in
+            guard let current = item.wants.first(where: { $0.needID == want.needID }) else {
+                throw SharedPlanError.planNotFound
             }
-        }
-        if quantity < want.claimed, let buyer = want.buyers.first(where: { $0.userID != me }) {
-            let who = SharedPlanText.name(buyer.userID, in: board)
-            question = Question(
-                title: item.name,
-                message: String(localized: "\(who) is buying \(want.claimed). Change to \(quantity)? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before lowering a quantity someone is buying"),
-                choices: [Choice(title: String(localized: "Change to \(quantity)", table: "SharedPlans", comment: "Confirms a lower quantity")) { write() }]
-            )
-        } else {
-            write()
+            switch count {
+            case .wanted:
+                let quantity = min(SharedPlanWritePlanner.maximumQuantity, max(1, current.wanted + delta))
+                return try SharedPlanWritePlanner.changeQuantity(of: current, to: quantity, in: circle)
+            case .bought:
+                let quantity = min(current.wanted, max(0, current.bought + delta))
+                return try SharedPlanWritePlanner.correctBoughtCount(of: current, to: quantity, in: circle)
+            }
         }
     }
 
-    func removeMyWant(_ want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
-        guard let board = board(), let me = board.me else { return }
-        let write = { [weak self] in
-            self?.run(undo: String(localized: "Removed your \(item.name)", table: "SharedPlans", comment: "Undo toast after Remove My Want")) {
-                try SharedPlanWritePlanner.removeMyWant(want, item: item, in: circle, me: me)
+    func removeWant(_ want: SharedPlanBoard.Want, item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
+        let message = String(localized: "Removed one want", table: "SharedPlans", comment: "Undo toast after removing a single person's want")
+        editItem(item, in: circle, undo: message) { item, circle, _ in
+            guard let current = item.wants.first(where: { $0.needID == want.needID }) else {
+                throw SharedPlanError.planNotFound
             }
-        }
-        let buyers = want.buyers.filter { $0.userID != me && $0.unbought > 0 }
-        if !buyers.isEmpty {
-            let who = buyers.map { SharedPlanText.name($0.userID, in: board) }.formatted(.list(type: .and))
-            question = Question(
-                title: item.name,
-                message: buyers.count > 1
-                    ? String(localized: "\(who) are buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want two or more people are buying; the argument is their names")
-                    : String(localized: "\(who) is buying this for you. Remove it anyway? \(who) will see that you don't need it.", table: "SharedPlans", comment: "Confirmation before removing a want someone is buying"),
-                choices: [Choice(title: String(localized: "Remove My Want", table: "SharedPlans", comment: "Button"), role: .destructive) { write() }]
-            )
-        } else {
-            write()
+            return try SharedPlanWritePlanner.removeWant(current, item: item, in: circle)
         }
     }
 
-    func removeForEveryone(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, onRemoved: @escaping () -> Void = {}) {
+    func removeForEveryone(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
         guard let board = board() else { return }
         let names = SharedPlanText.wanters(of: item)
             .map { SharedPlanText.name($0.userID, in: board, subject: false) }
             .formatted(.list(type: .and))
         question = Question(
             title: String(localized: "Remove \(item.name) for \(names)?", table: "SharedPlans", comment: "Confirmation before Remove for Everyone"),
-            message: nil,
+            message: item.bought > 0
+                ? String(localized: "This also removes recorded purchases for this item.", table: "SharedPlans", comment: "Warning when removing an item with purchases")
+                : nil,
             choices: [Choice(title: String(localized: "Remove for Everyone", table: "SharedPlans", comment: "Button"), role: .destructive) { [weak self] in
-                self?.run(undo: String(localized: "Removed \(item.name)", table: "SharedPlans", comment: "Undo toast after Remove for Everyone")) {
-                    try SharedPlanWritePlanner.removeForEveryone(item, in: circle)
+                let message = String(localized: "Removed \(item.name)", table: "SharedPlans", comment: "Undo toast after Remove for Everyone")
+                self?.editItem(item, in: circle, undo: message) { current, circle, _ in
+                    guard current.wants == item.wants else { throw SharedPlanError.revisionConflict }
+                    return try SharedPlanWritePlanner.removeForEveryone(current, in: circle)
                 }
-                onRemoved()
             }]
         )
     }
 
     func editNameAndPrice(
-        of want: SharedPlanBoard.Want,
-        item: SharedPlanBoard.Item,
+        of item: SharedPlanBoard.Item,
         in circle: SharedPlanBoard.Circle,
         name: String,
         price: Int?
     ) {
-        guard let me else { return }
-        run(undo: String(localized: "Changed \(item.name)", table: "SharedPlans", comment: "Undo toast after editing a name or price")) {
-            try SharedPlanWritePlanner.editNameAndPrice(of: want, item: item, in: circle, name: name, price: price, me: me)
+        let message = String(localized: "Changed \(item.name)", table: "SharedPlans", comment: "Undo toast after editing a name or price")
+        editItem(item, in: circle, undo: message) { item, circle, _ in
+            try SharedPlanWritePlanner.editNameAndPrice(of: item, in: circle, name: name, price: price)
         }
     }
-
-    func correctBoughtCount(of want: SharedPlanBoard.Want, to quantity: Int, in circle: SharedPlanBoard.Circle) {
-        run(undo: String(localized: "Corrected the bought count", table: "SharedPlans", comment: "Undo toast after Correct Bought Count")) {
-            try SharedPlanWritePlanner.correctBoughtCount(of: want, to: quantity, in: circle)
-        }
-    }
-
 
     // MARK: Running a batch
 
@@ -650,10 +662,8 @@ final class SharedPlanActionCenter {
             String(localized: "This circle is being combined. Try again in a moment.", table: "SharedPlans", comment: "Error")
         case .notAnActiveMember:
             String(localized: "That person isn't in the plan anymore.", table: "SharedPlans", comment: "Error")
-        case .alreadyBought:
-            String(localized: "Already bought, so it stays.", table: "SharedPlans", comment: "Error: a bought item cannot be removed")
-        case let .belowBought(minimum):
-            String(localized: "\(minimum) already bought, so it can't go lower.", table: "SharedPlans", comment: "Error: a quantity below what is bought")
+        case .needsDecision:
+            String(localized: "Resolve the changes in Decide first.", table: "SharedPlans", comment: "A concurrent edit needs an explicit choice")
         case .disputedAllocation:
             String(localized: "Choose between the buyer counts in Decide first.", table: "SharedPlans", comment: "Concurrent buyer counts need an explicit choice")
         case .invalidQuantity:
@@ -662,8 +672,6 @@ final class SharedPlanActionCenter {
             String(localized: "Enter a price from ¥1 to ¥999,999.", table: "SharedPlans", comment: "Error")
         case .markBudgetFull:
             String(localized: "This circle can't hold more marks.", table: "SharedPlans", comment: "Error: the circle's mark budget is full")
-        case .notYourWant:
-            String(localized: "Only the person who wants it can change that.", table: "SharedPlans", comment: "Error")
         }
     }
 }

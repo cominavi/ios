@@ -106,13 +106,15 @@ struct SharedPlanDecisionPrompt: Equatable {
                     action: .keepBuyer(buyer)
                 )
             }
-            if let want, ownerIsMe(), want.claimed <= SharedPlanWritePlanner.maximumQuantity {
+            if let want, want.claimed <= SharedPlanWritePlanner.maximumQuantity {
                 choices.append(Choice(
                     id: "every",
                     title: buyerIDs.count == 2
                         ? String(localized: "Both", table: "SharedPlans", comment: "Decide: keep both buyers")
                         : String(localized: "All of Them", table: "SharedPlans", comment: "Decide: keep every buyer"),
-                    subtitle: String(localized: "I want \(want.claimed)", table: "SharedPlans", comment: "Decide: keeping every buyer raises how many you want to this"),
+                    subtitle: ownerIsMe()
+                        ? String(localized: "I want \(want.claimed)", table: "SharedPlans", comment: "Decide: keeping every buyer raises how many you want to this")
+                        : String(localized: "\(owner) wants \(want.claimed).", table: "SharedPlans", comment: "Decide: how many another person wants"),
                     faceUserIDs: buyerIDs,
                     action: .wantEvery(want.claimed)
                 ))

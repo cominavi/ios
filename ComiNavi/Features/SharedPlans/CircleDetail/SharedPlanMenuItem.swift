@@ -60,7 +60,7 @@ struct SharedPlanMenuItem: Equatable {
             plan.steps.append(.init(mutation: .setCirclePresence(key, .active), undo: .activatedCircle(previous: retained)))
             if existing(in: circle, me: me) != nil { return plan }
         }
-        plan.steps.append(.init(mutation: .createNeed(need, circle: key), undo: .createdNeed(needID: need.id)))
+        plan.steps.append(.init(mutation: .createNeed(need, circle: key), undo: .createdNeed(need)))
         return plan
     }
 }

@@ -24,6 +24,7 @@ struct SharedPlanAddItemSheet: View {
     var planChoice: SharedPlanAddItemPlanChoice?
     @State private var actions: SharedPlanActionCenter
     @State private var name = ""
+    @State private var requesterID: String?
     @State private var quantity = 1
     @State private var price = ""
     @State private var isAdding = false
@@ -126,6 +127,7 @@ struct SharedPlanAddItemSheet: View {
                         } label: {
                             Text("Price", tableName: "SharedPlans", comment: "Section header")
                         }
+                        requesterPicker
                         Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
                             LabeledContent {
                                 quantityLabel
@@ -160,6 +162,7 @@ struct SharedPlanAddItemSheet: View {
                 }
                 if let menuItems, menuItems.isEmpty {
                     Section {
+                        requesterPicker
                         Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
                             quantityLabel
                         }
@@ -190,9 +193,10 @@ struct SharedPlanAddItemSheet: View {
                                 }
                             }
                             Spacer(minLength: 8)
-                            if let circle, let me = model.me, SharedPlanBoardRows.showsMeToo(item, in: circle, me: me) {
+                            if requesterID == nil, let circle, let me = model.me,
+                               SharedPlanBoardRows.showsMeToo(item, in: circle, me: me) {
                                 Button {
-                                    join(item, in: circle, me: me)
+                                    join(item, in: circle, for: me)
                                 } label: {
                                     Text("Me Too Instead", tableName: "SharedPlans", comment: "Add an Item: add yourself to an existing item instead")
                                         .font(.subheadline.weight(.semibold))
@@ -237,6 +241,12 @@ struct SharedPlanAddItemSheet: View {
                 }
             }
         }
+        .onChange(of: model.planID) { requesterID = nil }
+        .onChange(of: model.board?.activeMembers.map(\.userID)) { _, members in
+            if let requesterID, let members, !members.contains(requesterID) {
+                self.requesterID = nil
+            }
+        }
         .task(id: model.openCatalog.map(ObjectIdentifier.init)) {
             guard let catalog = model.openCatalog, let key = circleKey else {
                 menuItems = []
@@ -272,7 +282,8 @@ struct SharedPlanAddItemSheet: View {
             ForEach(menuItems.prefix(showsAllItems ? menuItems.count : previewCount), id: \.self) { item in
                 SharedPlanMenuRow(
                     item: item,
-                    action: item.planAction(in: circle, me: model.me),
+                    action: item.planAction(in: circle, me: requesterID ?? model.me),
+                    addingForTeammate: requesterID != nil,
                     canAdd: canAdd,
                     customize: {
                         name = item.planName
@@ -294,6 +305,21 @@ struct SharedPlanAddItemSheet: View {
             Text("From Item List", tableName: "SharedPlans", comment: "Add an Item section with items read from the circle's pictures")
         } footer: {
             Text("Read automatically from the picture. It may contain mistakes or miss items. If in doubt, go by the picture.")
+        }
+    }
+
+    @ViewBuilder
+    private var requesterPicker: some View {
+        if let board = model.board, board.activeMembers.count > 1 {
+            Picker(selection: $requesterID) {
+                ForEach(board.activeMembers) { member in
+                    Text(verbatim: SharedPlanText.name(member.userID, in: board))
+                        .tag(member.userID == board.me ? nil : Optional(member.userID))
+                }
+            } label: {
+                Text("Who Wants It", tableName: "SharedPlans", comment: "Item sheet section")
+            }
+            .accessibilityIdentifier("shared-plan-requester")
         }
     }
 
@@ -344,27 +370,23 @@ struct SharedPlanAddItemSheet: View {
         guard !isAdding, model.disabledReason == nil, let me = model.me, let board = model.board else { return }
         let circle = board.circle(wcID)
         guard circle?.isCombining != true else { return }
-        switch item.planAction(in: circle, me: me) {
+        let requester = requesterID ?? me
+        switch item.planAction(in: circle, me: requester) {
         case .inPlan:
             return
         case .meToo(let match):
             guard let circle else { return }
-            join(match, in: circle, me: me)
+            join(match, in: circle, for: requester)
         case .add:
             add(name: item.planName, price: item.priceJPY, quantity: 1)
         }
     }
 
-    private func join(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, me: String) {
+    private func join(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, for requester: String) {
         guard !isAdding, model.disabledReason == nil else { return }
         isAdding = true
         Task {
-            let added = await actions.perform(
-                undo: String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too"),
-                feedback: .selection
-            ) {
-                try SharedPlanWritePlanner.meToo(item: item, in: circle, me: me)
-            }
+            let added = await actions.addWant(for: requester, item: item, in: circle)?.value == true
             if added { finish() } else { isAdding = false }
         }
     }
@@ -378,7 +400,7 @@ struct SharedPlanAddItemSheet: View {
         isAdding = true
         let need = SharedPlanPurchaseNeed(
             id: UUID(),
-            requesterUserID: me,
+            requesterUserID: requesterID ?? me,
             itemName: name,
             unitPrice: price,
             wantedQuantity: quantity,

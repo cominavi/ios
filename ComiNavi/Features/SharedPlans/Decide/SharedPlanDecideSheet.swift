@@ -449,9 +449,9 @@ struct SharedPlanDecideSheet: View {
                 try SharedPlanWritePlanner.keepBuyer(buyer, of: want, in: circle)
             }
         case .wantEvery(let quantity):
-            guard let want, let me = board.me else { return false }
-            return await actions.perform(undo: String(localized: "Changed how many \(itemName) you want", table: "SharedPlans", comment: "Undo toast after Decide changes your quantity; the argument is the item")) {
-                try SharedPlanWritePlanner.changeQuantity(of: want, to: quantity, in: circle, me: me)
+            guard let want else { return false }
+            return await actions.perform(undo: String(localized: "Updated wanted quantity", table: "SharedPlans", comment: "Undo toast for a want quantity change")) {
+                try SharedPlanWritePlanner.changeQuantity(of: want, to: quantity, in: circle)
             }
         case .settleBoughtCount(let quantity):
             guard let want else { return false }

@@ -3866,13 +3866,12 @@ final class SharedPlanStore {
     /// Re-read under the same locks as Undo. Two quick taps can arrive
     /// before the published board reflects the first one. Each needs its
     /// own previous values, including any newly disputed buyer counts.
-    func performBuyerEdit(
-        _ edit: SharedPlanWritePlanner.BuyerEdit,
-        buyer: String,
+    func performItemEdit(
         wcID: Int,
         itemHash: String,
         planID: String,
-        now: Date = Date()
+        now: Date = Date(),
+        plan: (SharedPlanBoard.Item, SharedPlanBoard.Circle, SharedPlanBoard) throws -> SharedPlanWritePlan
     ) async throws -> BatchOutcome {
         await acquireAuthorityOperation()
         await acquireContentOperation()
@@ -3888,7 +3887,7 @@ final class SharedPlanStore {
         guard let circle = board.circle(wcID), let item = board.item(wcID: wcID, hash: itemHash) else {
             throw SharedPlanError.planNotFound
         }
-        let writes = try SharedPlanWritePlanner.editBuyer(buyer, edit, of: item, in: circle, board: board)
+        let writes = try plan(item, circle, board)
         let (completed, failure) = try await performLockedBatch(writes.mutations, planID: planID, now: now)
         return outcome(for: writes, completed: completed, failure: failure)
     }
