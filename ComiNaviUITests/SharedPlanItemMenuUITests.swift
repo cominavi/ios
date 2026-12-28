@@ -10,15 +10,26 @@ final class SharedPlanItemMenuUITests: XCTestCase {
             "-cominavi-ui-testing-open-circle", "9721",
         ], initialTab: .explore)
         app.launch()
+        // Circle detail lays out the plan section while the item list loads.
+        let parsed = app.buttons["shinagaki-plan-182000000000000001-0"]
+        XCTAssertTrue(parsed.waitForExistence(timeout: 60))
         return app
+    }
+
+    @MainActor
+    private func openAddItem(in app: XCUIApplication) {
+        let open = app.buttons["circle-plan-add-item"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 15))
+        XCTAssertTrue(open.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        open.tap()
+        XCTAssertTrue(app.buttons["shared-plan-add-item-confirm"].waitForExistence(timeout: 10))
     }
 
     @MainActor
     func testSelectToCustomizeAndQuickAddOnlyOnce() throws {
         let app = launchTeamMenu()
-        let open = app.buttons["circle-plan-add-item"].firstMatch
-        XCTAssertTrue(open.waitForExistence(timeout: 60))
-        open.tap()
+        openAddItem(in: app)
 
         let book = app.buttons.matching(identifier: "shared-plan-menu-item").firstMatch
         let plus = app.buttons.matching(identifier: "shared-plan-menu-add").firstMatch
@@ -42,15 +53,13 @@ final class SharedPlanItemMenuUITests: XCTestCase {
         app.buttons["shared-plan-add-item-cancel"].tap()
 
         // Quick add needs no form input. Reopening reflects the stored want.
-        XCTAssertTrue(open.waitForExistence(timeout: 10))
-        open.tap()
+        openAddItem(in: app)
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
         XCTAssertEqual(plus.label, "Add")
         XCTAssertTrue(plus.isEnabled)
         plus.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
-        XCTAssertTrue(open.waitForExistence(timeout: 10))
-        open.tap()
+        openAddItem(in: app)
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
         XCTAssertTrue(plus.wait(for: \.label, toEqual: "In Plan", timeout: 5))
         XCTAssertFalse(plus.isEnabled)
@@ -59,13 +68,11 @@ final class SharedPlanItemMenuUITests: XCTestCase {
     @MainActor
     func testQuickAddUsesTheSelectedRequesterAndReopensForYou() throws {
         let app = launchTeamMenu()
-        let open = app.buttons["circle-plan-add-item"].firstMatch
         let plus = app.buttons.matching(identifier: "shared-plan-menu-add").firstMatch
         let picker = app.buttons["shared-plan-requester"]
         let ren = app.buttons["Ren"].firstMatch
 
-        XCTAssertTrue(open.waitForExistence(timeout: 60))
-        open.tap()
+        openAddItem(in: app)
         XCTAssertTrue(plus.waitForExistence(timeout: 15))
         XCTAssertTrue(picker.label.contains("You"))
         picker.tap()
@@ -76,8 +83,7 @@ final class SharedPlanItemMenuUITests: XCTestCase {
         XCTAssertTrue(plus.waitForNonExistence(timeout: 10))
 
         // A want added for Ren is still available to me, and already in the plan for Ren.
-        XCTAssertTrue(open.waitForExistence(timeout: 10))
-        open.tap()
+        openAddItem(in: app)
         XCTAssertTrue(plus.waitForExistence(timeout: 15))
         XCTAssertTrue(picker.label.contains("You"))
         XCTAssertTrue(plus.isEnabled)
