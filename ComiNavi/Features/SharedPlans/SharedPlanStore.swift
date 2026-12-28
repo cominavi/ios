@@ -3503,16 +3503,10 @@ final class SharedPlanStore {
         {
             switch try Self.selectedPresenceState(candidate.value) {
             case .active:
-                guard var need = try await document.purchaseNeed(
+                guard let need = try await document.purchaseNeed(
                     id: needID,
                     circleKey: circle
                 ) else { throw SharedPlanError.syncProtocolViolation }
-                if need.requesterUserID != actorUserID() {
-                    // Only the wanter names an item; anyone else keeping it
-                    // reactivates the want as it stands.
-                    need.itemName = ""
-                    need.unitPrice = nil
-                }
                 return .createNeed(need, circle: circle)
             case .removed:
                 return .deleteNeed(needID, circle: circle)

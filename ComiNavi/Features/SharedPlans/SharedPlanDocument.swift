@@ -1136,9 +1136,6 @@ actor SharedPlanAutomergeDocument {
         try requireMutationAccess(allowingDurableMutation)
         try validate(key)
         try validate(need)
-        guard need.itemName.isEmpty || actorUserID == need.requesterUserID else {
-            throw SharedPlanError.syncProtocolViolation
-        }
         guard let circle = try activeCircleObject(for: key),
               let needs = try mapObject(in: circle, key: Key.needs)
         else { throw SharedPlanError.planNotFound }

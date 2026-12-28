@@ -55,6 +55,39 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
         await store.stopSync(planID: planA)
     }
 
+    func testTeammateWantAndReactivationReachAnotherReplica() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
+        let store = makeStore(server)
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntil("plan A to synchronize") {
+            if case .synchronized = store.syncStatuses[self.planA] { return true }
+            return false
+        }
+        try await store.refreshMembers(planID: planA)
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: ScenarioSeed.smycke))
+        var need = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: ScenarioCast.ren.userID, itemName: "Postcrd", wantedQuantity: 1
+        )
+        try await store.createPurchaseNeed(need, circle: key, planID: planA)
+        try await store.deletePurchaseNeed(need.id, circle: key, planID: planA)
+        need.itemName = "Postcard"
+        need.unitPrice = 200
+        try await store.createPurchaseNeed(need, circle: key, planID: planA)
+        try await waitUntil("the server to acknowledge the edits") {
+            store.documentSnapshots[self.planA]?.pendingOperationIDs.isEmpty == true
+        }
+        await store.stopSync(planID: planA)
+
+        let reader = makeStore(server)
+        await reader.refresh()
+        await reader.startSync(planID: planA)
+        try await waitUntil("the corrected want to reach a fresh replica") {
+            try await reader.circleContent(circle: key, planID: self.planA)?.needs.contains(need) == true
+        }
+        await reader.stopSync(planID: planA)
+    }
+
     func testSteppedFriendEditArrivesThroughTheSyncSession() async throws {
         let server = ScenarioSharedPlanServer(scenario: .team, restLatency: .zero)
         let peers = ScenarioPeerDirector(server: server)

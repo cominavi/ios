@@ -1766,6 +1766,43 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(rightKeys, [key])
     }
 
+    func testEditorCreatesAndRepricesAnotherMembersWantWithoutLosingPurchases() async throws {
+        let document = try SharedPlanAutomergeDocument(
+            fixturePlanID: UUID().uuidString.lowercased(), comiketNo: 108, replicaID: UUID()
+        )
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 505))
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: "ren", itemName: "Set", wantedQuantity: 2
+        )
+        var revised = need
+        revised.itemName = "Book set"
+        revised.unitPrice = 900
+        revised.buyerAllocations = ["hina": 2]
+        revised.fulfilledQuantity = 1
+        let mutations: [SharedPlanDurableMutation] = [
+            .setCirclePresence(key, .active),
+            .createNeed(need, circle: key),
+            .setBuyerAllocation(2, buyerUserID: "hina", needID: need.id, circle: key),
+            .setFulfilledQuantity(1, needID: need.id, circle: key),
+            .deleteNeed(need.id, circle: key),
+            .createNeed(revised, circle: key),
+        ]
+        let result = try await document.performDurableBatch(
+            mutations.map { ($0, UUID()) }, actorUserID: "mika",
+            authoredAt: Date(), pendingOperationIDs: []
+        ) { _, _ in }
+        XCTAssertNil(result?.failure)
+        XCTAssertEqual(result?.completedCount, mutations.count)
+        let content = try await document.circleContent(for: key)
+        XCTAssertEqual(content?.needs, [revised])
+        let creates = try await document.operationRecords().filter { $0.type == .needCreate }
+        XCTAssertEqual(creates.count, 2)
+        for record in creates {
+            XCTAssertEqual(record.actorUserID, "mika")
+            XCTAssertEqual(record.payload["requesterUserID"], .string("ren"))
+        }
+    }
+
     func testQuantityBoundAccepts999AndRejects1000() async throws {
         let document = try SharedPlanAutomergeDocument(
             fixturePlanID: UUID().uuidString.lowercased(),
