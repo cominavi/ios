@@ -3605,6 +3605,29 @@ final class SharedPlanStore {
         }
     }
 
+    /// A new want can name a teammate only while they're active. A rename
+    /// or reactivation can retain its original requester, even offline.
+    private func validateRequester(
+        of mutation: SharedPlanDurableMutation,
+        planID: String,
+        actor: String,
+        document: SharedPlanAutomergeDocument
+    ) async throws {
+        switch mutation {
+        case let .createNeed(need, key), let .setPurchaseNeed(need, key):
+            let requester = need.requesterUserID
+            if requester == actor { return }
+            if allocationMemberAuthorityPlanIDs.contains(planID),
+               membersByPlanID[planID]?.contains(where: {
+                   $0.userID == requester && $0.membershipStatus == .active
+               }) == true { return }
+            guard try await document.purchaseNeed(id: need.id, circleKey: key)?.requesterUserID == requester
+            else { throw SharedPlanError.insufficientRole }
+        default:
+            break
+        }
+    }
+
     private func mutateDocumentWhileHoldingContentAuthority(
         planID: String,
         now: Date,
@@ -3645,6 +3668,7 @@ final class SharedPlanStore {
             )
         }
         guard let userID = actorUserID() else { throw SharedPlanError.profileRequired }
+        try await validateRequester(of: mutation, planID: planID, actor: userID, document: document)
         if let acknowledgingMemoDraft {
             guard acknowledgingMemoDraft.planID == planID,
                   acknowledgingMemoDraft.replicaID == documentSnapshots[planID]?.replicaID,
@@ -3963,6 +3987,7 @@ final class SharedPlanStore {
         // and its first want in one batch).
         var addedInBatch: Set<SharedPlanCircleKey> = []
         for mutation in mutations {
+            try await validateRequester(of: mutation, planID: planID, actor: userID, document: document)
             let key = mutation.circleKey
             switch mutation {
             case .setCirclePresence(_, .active):

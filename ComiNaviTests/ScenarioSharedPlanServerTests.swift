@@ -64,7 +64,7 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
             if case .synchronized = store.syncStatuses[self.planA] { return true }
             return false
         }
-        try await store.refreshMembers(planID: planA)
+        try await store.refreshAllAllocationMembers(planID: planA)
         let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: ScenarioSeed.smycke))
         var need = SharedPlanPurchaseNeed(
             id: UUID(), requesterUserID: ScenarioCast.ren.userID, itemName: "Postcrd", wantedQuantity: 1
@@ -86,6 +86,31 @@ final class ScenarioSharedPlanServerTests: XCTestCase {
             try await reader.circleContent(circle: key, planID: self.planA)?.needs.contains(need) == true
         }
         await reader.stopSync(planID: planA)
+    }
+
+    func testNewWantForNonmemberDoesNotAddACircleOrQueueAnEdit() async throws {
+        let store = makeStore(ScenarioSharedPlanServer(scenario: .team, restLatency: .zero))
+        await store.refresh()
+        await store.startSync(planID: planA)
+        try await waitUntil("plan A to synchronize") {
+            if case .synchronized = store.syncStatuses[self.planA] { return true }
+            return false
+        }
+        try await store.refreshAllAllocationMembers(planID: planA)
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: ScenarioSeed.comiketNo, wcID: 19_990_001))
+        let need = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: "outside", itemName: "Postcard", wantedQuantity: 1
+        )
+        do {
+            try await store.addCircles([], wanting: need, at: key, to: planA)
+            XCTFail("An unknown requester must be rejected before committing the circle")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .insufficientRole)
+        }
+        let snapshot = try await store.editorSnapshot(planID: planA)
+        XCTAssertFalse(snapshot.circles.contains { $0.key == key })
+        XCTAssertEqual(store.documentSnapshots[planA]?.pendingOperationIDs, [])
+        await store.stopSync(planID: planA)
     }
 
     func testSteppedFriendEditArrivesThroughTheSyncSession() async throws {
