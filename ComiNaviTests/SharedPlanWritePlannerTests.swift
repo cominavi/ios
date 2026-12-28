@@ -274,6 +274,26 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         }
     }
 
+    func testAddingABuyerCoversOutstandingCopiesBeforeUnattributedPurchases() async throws {
+        let plan = try await BoardPlan()
+        let done = try await plan.want("Book", by: "aoi")
+        try await plan.bought(done, 1, by: "aoi")
+        let partial = try await plan.want("Book", qty: 2, by: "yuki")
+        try await plan.bought(partial, 1, by: "yuki")
+        let open = try await plan.want("Book", by: "sora")
+
+        let board = try await plan.board(me: "mika")
+        let writes = try edit("hina", .adjust(by: 1), on: board)
+        XCTAssertEqual(writes.mutations, [
+            .setBuyerAllocation(1, buyerUserID: "hina", needID: open, circle: circle),
+        ])
+        try await plan.apply(writes.mutations, by: "mika")
+        let item = try await plan.onlyItem(me: "hina")
+        XCTAssertTrue(item.lenses.contains(.toBuy))
+        XCTAssertEqual(item.wants.last?.buyer("hina")?.unbought, 1)
+        XCTAssertEqual(item.bought, 2)
+    }
+
     func testBuyerEditsKeepBoughtCopiesOnTheirWantUntilExplicitlyCleared() async throws {
         let plan = try await BoardPlan()
         let first = try await plan.want("Book", qty: 2, by: "aoi")

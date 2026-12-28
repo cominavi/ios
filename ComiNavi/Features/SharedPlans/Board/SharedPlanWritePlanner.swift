@@ -378,8 +378,16 @@ enum SharedPlanWritePlanner {
                 place(want.buyer(moving.from)?.allocation ?? 0, for: moving.to, at: index)
             }
         }
+        // If bought copies have no active buyer, the board attributes
+        // them to the next allocation on that want. Prefer slots that put
+        // the buyer on To Buy, then incomplete wants, then completed ones.
+        let available = wants.indices.filter { room[$0] > 0 }
+        let outstanding = available.filter { room[$0] <= wants[$0].remaining }
+        let partial = available.filter { wants[$0].remaining > 0 && room[$0] > wants[$0].remaining }
+        let completed = available.filter { wants[$0].remaining == 0 }
+        let order = outstanding + partial + completed
         for id in buyers where (remaining[id] ?? 0) > 0 {
-            for index in wants.indices where room[index] > 0 {
+            for index in order where room[index] > 0 {
                 place(room[index], for: id, at: index)
             }
         }
