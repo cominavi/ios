@@ -137,6 +137,12 @@ final class SharedPlanMenuItemTests: XCTestCase {
         try await detail.store.removeCircle(key, from: plan.id)
         try await waitForBoard { detail.menuCircle(in: plan.id) == nil }
 
+        await detail.quickAdd(first)?.value
+        let restore = try XCTUnwrap(detail.quickAddActions?.undoOffer?.record)
+        XCTAssertEqual(restore.entries.count, 1, "Reactivating restores the same want without another copy")
+        try await detail.store.undo(restore, planID: plan.id, me: me)
+        try await waitForBoard { detail.menuCircle(in: plan.id) == nil }
+
         let manager = UndoManager()
         detail.quickAddUndoManager = manager
         await detail.quickAdd(next)?.value

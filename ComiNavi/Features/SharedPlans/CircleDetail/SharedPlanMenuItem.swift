@@ -49,15 +49,16 @@ struct SharedPlanMenuItem: Equatable {
         at key: SharedPlanCircleKey, circle: SharedPlanBoard.Circle?, me: String,
         retained: SharedPlanBoardSource.Circle? = nil
     ) throws -> SharedPlanWritePlan {
-        guard circle?.isCombining != true, circle?.isRemovedPendingDecision != true else {
+        guard circle?.isCombining != true, retained != nil || circle?.isRemovedPendingDecision != true else {
             throw SharedPlanWritePlanError.combining
         }
         let need = SharedPlanPurchaseNeed(
             id: UUID(), requesterUserID: me, itemName: name, unitPrice: unitPrice, wantedQuantity: 1
         )
         var plan = SharedPlanWritePlan(circle: key)
-        if circle == nil {
+        if circle == nil || retained != nil {
             plan.steps.append(.init(mutation: .setCirclePresence(key, .active), undo: .activatedCircle(previous: retained)))
+            if existing(in: circle, me: me) != nil { return plan }
         }
         plan.steps.append(.init(mutation: .createNeed(need, circle: key), undo: .createdNeed(needID: need.id)))
         return plan
