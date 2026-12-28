@@ -21,6 +21,12 @@ final class SharedPlanItemMenuUITests: XCTestCase {
         let open = app.buttons["circle-plan-add-item"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 15))
         XCTAssertTrue(open.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        // The newly added row can push Add an Item behind the tab bar.
+        if !open.isHittable && open.frame.midY > app.frame.midY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
         XCTAssertTrue(open.wait(for: \.isHittable, toEqual: true, timeout: 10))
         open.tap()
         XCTAssertTrue(app.buttons["shared-plan-add-item-confirm"].waitForExistence(timeout: 10))
