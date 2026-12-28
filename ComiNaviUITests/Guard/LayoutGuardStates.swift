@@ -71,6 +71,22 @@ enum LayoutGuardStates {
             mask: .none, layoutSensitive: true,
             note: "The item sheet expanded to show the active buyers and quantity controls"
         ),
+        BaselineState(
+            "G30-plan-from-item-list", .guardCases,
+            .launch(BaselineCircleStates.circle("team", 9721, enrichment: true)),
+            steps: [
+                .wait(.id("circle-plan-add-item")),
+                .scrollUntilVisible(.id("circle-plan-add-item")),
+                .tap(.id("circle-plan-add-item")),
+                .wait(.id("shared-plan-menu-item")),
+            ],
+            mask: .none, layoutSensitive: true
+        ),
+        BaselineState(
+            "G31-plan-item-list-prefill", .guardCases, .after("G30-plan-from-item-list"),
+            steps: [.tap(.id("shared-plan-menu-item"))],
+            mask: .none, layoutSensitive: true
+        ),
     ]
 
     /// The team scenario's Profile with the C109 Toolbox: the event layer
