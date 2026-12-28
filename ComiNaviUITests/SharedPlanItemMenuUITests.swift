@@ -2,7 +2,7 @@ import XCTest
 
 final class SharedPlanItemMenuUITests: XCTestCase {
     @MainActor
-    func testSelectToCustomizeAndQuickAddOnlyOnce() throws {
+    private func launchTeamMenu() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication.cominavi([
             "-cominavi-scenario", "team",
@@ -10,6 +10,12 @@ final class SharedPlanItemMenuUITests: XCTestCase {
             "-cominavi-ui-testing-open-circle", "9721",
         ], initialTab: .explore)
         app.launch()
+        return app
+    }
+
+    @MainActor
+    func testSelectToCustomizeAndQuickAddOnlyOnce() throws {
+        let app = launchTeamMenu()
         let open = app.buttons["circle-plan-add-item"].firstMatch
         XCTAssertTrue(open.waitForExistence(timeout: 60))
         open.tap()
@@ -46,7 +52,40 @@ final class SharedPlanItemMenuUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         open.tap()
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
-        XCTAssertEqual(plus.label, "In Plan")
+        XCTAssertTrue(plus.wait(for: \.label, toEqual: "In Plan", timeout: 5))
+        XCTAssertFalse(plus.isEnabled)
+    }
+
+    @MainActor
+    func testQuickAddUsesTheSelectedRequesterAndReopensForYou() throws {
+        let app = launchTeamMenu()
+        let open = app.buttons["circle-plan-add-item"].firstMatch
+        let plus = app.buttons.matching(identifier: "shared-plan-menu-add").firstMatch
+        let picker = app.buttons["shared-plan-requester"]
+        let ren = app.buttons["Ren"].firstMatch
+
+        XCTAssertTrue(open.waitForExistence(timeout: 60))
+        open.tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 15))
+        XCTAssertTrue(picker.label.contains("You"))
+        picker.tap()
+        XCTAssertTrue(ren.waitForExistence(timeout: 5))
+        ren.tap()
+        XCTAssertTrue(picker.label.contains("Ren"))
+        plus.tap()
+        XCTAssertTrue(plus.waitForNonExistence(timeout: 10))
+
+        // A want added for Ren is still available to me, and already in the plan for Ren.
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        open.tap()
+        XCTAssertTrue(plus.waitForExistence(timeout: 15))
+        XCTAssertTrue(picker.label.contains("You"))
+        XCTAssertTrue(plus.isEnabled)
+        XCTAssertTrue(plus.wait(for: \.label, toEqual: "Me Too", timeout: 5))
+        picker.tap()
+        XCTAssertTrue(ren.waitForExistence(timeout: 5))
+        ren.tap()
+        XCTAssertTrue(plus.wait(for: \.label, toEqual: "In Plan", timeout: 5))
         XCTAssertFalse(plus.isEnabled)
     }
 }
