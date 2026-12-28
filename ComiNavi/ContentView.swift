@@ -187,6 +187,9 @@ struct ContentView: View {
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
             if verified { CirclemsAutoCopy.shared.copyIfDue() }
         }
+        .onChange(of: AppData.sharedPlanStore.isLoaded) { _, loaded in
+            if loaded { storeFavoriteItemLists() }
+        }
         .onChange(of: catalogLibrary.errorMessage) { _, message in
             guard let message, readyDataSource != nil else { return }
             AppToast.showError(
@@ -257,7 +260,11 @@ struct ContentView: View {
 
     private func storeFavoriteItemLists() {
         guard let readyDataSource else { return }
-        FavoriteItemLists.shared.storeIfDue(dataSource: readyDataSource)
+        let store = AppData.sharedPlanStore
+        // On a cold launch the catalog can open before the plan cache.
+        // Don't spend the run on favorites alone while it is still loading.
+        guard !AppData.profileStore.isIdentityVerified || store.isLoaded || store.issueMessage != nil else { return }
+        FavoriteItemLists.shared.storeIfDue(dataSource: readyDataSource, planStore: store)
     }
 
     private var readyDataSource: CirclemsDataSource? {
