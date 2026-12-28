@@ -525,6 +525,7 @@ extension View {
             } label: {
                 Text("Remove from Plan", tableName: "SharedPlans", comment: "Confirmation button")
             }
+            .accessibilityIdentifier("shared-plan-circle-confirm-removal")
         } message: { _ in
             if let message { Text(verbatim: message) }
         }

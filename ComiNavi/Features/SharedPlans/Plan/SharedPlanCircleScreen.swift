@@ -395,6 +395,7 @@ struct SharedPlanCircleScreen: View {
             }
         }
         .disabled(!canEdit)
+        .accessibilityIdentifier("shared-plan-circle-remove")
     }
 
     private func removeCircle(from plan: SharedPlan) {

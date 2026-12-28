@@ -25,6 +25,16 @@ enum LayoutGuardStates {
             steps: [.tap(.id("shared-plan-recovery-details")), .wait(.id("shared-plan-unsent"))],
             mask: .none, layoutSensitive: true
         ),
+        BaselineState(
+            "G-plan-remove-purchases", .sweepPlans, .after("P13-plan-circle-screen"),
+            steps: [
+                .tap(.id("shared-plan-circle-more")),
+                .tap(.id("shared-plan-circle-remove")),
+                .wait(.id("shared-plan-circle-confirm-removal")),
+            ],
+            mask: .none, layoutSensitive: true,
+            note: "Removing smycke includes the purchases Aoi recorded"
+        ),
         // The C109 Toolbox. The demo catalog is C104, whose edition is long
         // over, so the baseline's Profile states show no notices, tickets or
         // reminders. These show them.
