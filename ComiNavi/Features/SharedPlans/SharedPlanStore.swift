@@ -3503,10 +3503,14 @@ final class SharedPlanStore {
         {
             switch try Self.selectedPresenceState(candidate.value) {
             case .active:
-                guard let need = try await document.purchaseNeed(
+                guard var need = try await document.purchaseNeed(
                     id: needID,
                     circleKey: circle
                 ) else { throw SharedPlanError.syncProtocolViolation }
+                // Keeping a removed want only restores presence. Omitting
+                // details also works when its requester has since left.
+                need.itemName = ""
+                need.unitPrice = nil
                 return .createNeed(need, circle: circle)
             case .removed:
                 return .deleteNeed(needID, circle: circle)
@@ -3605,8 +3609,8 @@ final class SharedPlanStore {
         }
     }
 
-    /// A new want can name a teammate only while they're active. A rename
-    /// or reactivation can retain its original requester, even offline.
+    /// The server requires an active requester for any named create,
+    /// including a rename. A presence-only restore may retain a former member.
     private func validateRequester(
         of mutation: SharedPlanDurableMutation,
         planID: String,
@@ -3621,7 +3625,8 @@ final class SharedPlanStore {
                membersByPlanID[planID]?.contains(where: {
                    $0.userID == requester && $0.membershipStatus == .active
                }) == true { return }
-            guard try await document.purchaseNeed(id: need.id, circleKey: key)?.requesterUserID == requester
+            guard need.itemName.isEmpty,
+                  try await document.purchaseNeed(id: need.id, circleKey: key)?.requesterUserID == requester
             else { throw SharedPlanError.insufficientRole }
         default:
             break

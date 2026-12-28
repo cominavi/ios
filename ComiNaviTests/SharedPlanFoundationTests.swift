@@ -295,6 +295,12 @@ final class SharedPlanFoundationTests: XCTestCase {
             planID: plan.id
         )
 
+        var teammateWant = SharedPlanPurchaseNeed(
+            id: UUID(), requesterUserID: otherUserID, itemName: "Book", wantedQuantity: 1
+        )
+        try await store.createPurchaseNeed(teammateWant, circle: circle, planID: plan.id)
+        try await store.deletePurchaseNeed(teammateWant.id, circle: circle, planID: plan.id)
+
         let removed = SharedPlanMember(
             userID: otherUserID,
             displayName: "買い手",
@@ -322,8 +328,21 @@ final class SharedPlanFoundationTests: XCTestCase {
         } catch {
             XCTAssertEqual(error as? SharedPlanError, .insufficientRole)
         }
+        teammateWant.unitPrice = 500
+        do {
+            try await store.createPurchaseNeed(teammateWant, circle: circle, planID: plan.id)
+            XCTFail("A named reactivation requires a current member")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .insufficientRole)
+        }
+        teammateWant.itemName = ""
+        teammateWant.unitPrice = nil
+        try await store.createPurchaseNeed(teammateWant, circle: circle, planID: plan.id)
         let content = try await store.circleContent(circle: circle, planID: plan.id)
-        XCTAssertEqual(content?.needs.first?.buyerAllocations[otherUserID], 1)
+        XCTAssertEqual(content?.needs.first { $0.id == needID }?.buyerAllocations[otherUserID], 1)
+        let restored = try XCTUnwrap(content?.needs.first { $0.id == teammateWant.id })
+        XCTAssertEqual(restored.itemName, "Book")
+        XCTAssertNil(restored.unitPrice)
     }
 
     @MainActor
