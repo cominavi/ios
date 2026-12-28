@@ -1,8 +1,8 @@
 import Foundation
 import Network
 
-/// Stores the item lists of the open Comiket's favorites ahead of the
-/// visit, so they show at a venue without a network.
+/// Stores the item lists of the open Comiket's favorites and active
+/// Shared Plans ahead of the visit, so they show at a venue without a network.
 ///
 /// Runs when a catalog opens and on a return to the app, at most once in
 /// `runInterval`, and only on a network that is neither expensive (mobile
@@ -18,7 +18,7 @@ final class FavoriteItemLists {
     private var lastRuns: [Int: Date] = [:]
     private var run: Task<Void, Never>?
 
-    func storeIfDue(dataSource: CirclemsDataSource, now: Date = Date()) {
+    func storeIfDue(dataSource: CirclemsDataSource, planStore: SharedPlanStore, now: Date = Date()) {
         #if DEBUG
         // A scenario sends no request (`AppScenario`).
         if AppScenario.current != nil { return }
@@ -29,19 +29,35 @@ final class FavoriteItemLists {
         run = Task(priority: .utility) {
             guard await Self.isOnUnmeteredNetwork(), !Task.isCancelled else { return }
             let bookmarks = (try? await dataSource.userPlanStore.allBookmarks(eventNumber: eventNumber)) ?? []
-            let favorites = Set(bookmarks.filter(\.isFavorite).map(\.publicCircleID))
-            guard !favorites.isEmpty else { return }
-            let postIDs = await dataSource.itemListPostIDs(publicCircleIDs: Array(favorites))
-            guard !postIDs.isEmpty else { return }
+            let ids = await Self.publicCircleIDs(
+                eventNumber: eventNumber, bookmarks: bookmarks, planStore: planStore, catalog: dataSource.mapCatalog
+            )
+            guard !ids.isEmpty, !Task.isCancelled else { return }
+            let postIDs = await dataSource.itemListPostIDs(publicCircleIDs: Array(ids))
+            guard !postIDs.isEmpty, !Task.isCancelled else { return }
             let isDone = await ShinagakiAnalysisStore.shared.storeAhead(
                 eventNumber: eventNumber,
                 // In no fixed order: more than `runLimit` posts without a
                 // label would otherwise keep every run from the later ones.
-                postIDs: postIDs.shuffled(),
+                postIDs: Set(postIDs).shuffled(),
                 limit: Self.runLimit
             )
             if isDone { lastRuns[eventNumber] = now }
         }
+    }
+
+    static func publicCircleIDs(
+        eventNumber: Int, bookmarks: [MapBookmark], planStore: SharedPlanStore, catalog: any MapCatalog
+    ) async -> Set<Int> {
+        var ids = Set(bookmarks.filter { $0.eventNumber == eventNumber && $0.isFavorite }.map(\.publicCircleID))
+        for plan in planStore.activePlans(comiketNo: eventNumber) {
+            for key in plan.circleKeys where key.comiketNo == eventNumber {
+                ids.insert(key.wcID)
+            }
+        }
+        let paired = await catalog.combinedBooths(publicCircleIDs: ids)
+        ids.formUnion(paired.compactMap(\.publicCircleID))
+        return ids
     }
 
     /// A clock that was set back does not stop the runs.
