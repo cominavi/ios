@@ -240,10 +240,62 @@ final class SharedPlanBoardUITests: XCTestCase {
         remove.tap()
         let warning = app.staticTexts["Its items and recorded purchases leave the list for everyone."]
         XCTAssertTrue(warning.waitForExistence(timeout: 5))
-        app.buttons["shared-plan-circle-confirm-removal"].tap()
+        app.buttons["shared-plan-circle-confirm-removal"].firstMatch.tap()
         XCTAssertTrue(wait(for: more, toExist: false))
         XCTAssertTrue(app.buttons["lens:all"].waitForExistence(timeout: 5))
         XCTAssertTrue(wait(for: row, toExist: false))
+    }
+
+    @MainActor
+    func testTeammateWantAndPurchaseCountsCommitWithoutAlertsAndCanBeUndone() throws {
+        let app = launchSummerRun()
+        let row = app.buttons[standRow]
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        let wanted = app.steppers.matching(NSPredicate(format: "identifier BEGINSWITH 'shared-plan-wanted-'")).firstMatch
+        let bought = app.steppers.matching(NSPredicate(format: "identifier BEGINSWITH 'shared-plan-bought-'")).firstMatch
+        XCTAssertTrue(wanted.waitForExistence(timeout: 5))
+        wanted.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+        XCTAssertTrue(wait(for: wanted, value: "2"))
+        bought.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+        XCTAssertTrue(wait(for: bought, value: "1"))
+        let remove = app.buttons["Remove Yuki's Want"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.tap()
+        XCTAssertTrue(wait(for: remove, toExist: false))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        app.buttons["shared-plan-undo"].tap()
+        XCTAssertTrue(wait(for: wanted, value: "2"))
+        XCTAssertTrue(wait(for: bought, value: "1"))
+    }
+
+    @MainActor
+    func testAddForSomeoneAndEditSharedNameWithoutMyOwnWant() throws {
+        let app = launchSummerRun()
+        let row = app.buttons[standRow]
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        let add = app.buttons["shared-plan-add-for-someone"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let ren = app.buttons["Ren"].firstMatch
+        XCTAssertTrue(ren.waitForExistence(timeout: 5))
+        ren.tap()
+        XCTAssertTrue(app.buttons["Remove Ren's Want"].waitForExistence(timeout: 5))
+        app.buttons["shared-plan-item-more"].tap()
+        app.buttons["shared-plan-edit-item"].tap()
+        let name = app.textFields["shared-plan-edit-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(" ABC")
+        app.buttons["Save"].tap()
+        let renamed = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'ABC'")).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Remove Yuki's Want"].exists)
+        XCTAssertTrue(app.buttons["Remove Ren's Want"].exists)
+        app.buttons["shared-plan-undo"].tap()
+        XCTAssertTrue(wait(for: renamed, toExist: false))
+        XCTAssertTrue(app.buttons["Remove Ren's Want"].exists)
     }
 
     // MARK: Helpers
