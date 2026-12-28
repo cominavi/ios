@@ -1680,6 +1680,36 @@ final class SharedPlanFoundationTests: XCTestCase {
         XCTAssertEqual(created.comiketNo, remotePlan.comiketNo)
     }
 
+    func testChipLineCandidateHiddenCountsAvoidsForEachWithoutDroppingSteps() {
+        XCTAssertEqual(SharedPlanChipLine.candidateHiddenCounts(forChipCount: 0), [0])
+        XCTAssertEqual(SharedPlanChipLine.candidateHiddenCounts(forChipCount: 1), [0])
+        XCTAssertEqual(SharedPlanChipLine.candidateHiddenCounts(forChipCount: 2), [0, 1])
+        XCTAssertEqual(SharedPlanChipLine.candidateHiddenCounts(forChipCount: 8), Array(0 ..< 8))
+        XCTAssertEqual(
+            SharedPlanChipLine.candidateHiddenCounts(forChipCount: 9),
+            [0, 2, 3, 4, 5, 6, 7, 8]
+        )
+        XCTAssertEqual(
+            SharedPlanChipLine.candidateHiddenCounts(forChipCount: 20),
+            [0, 13, 14, 15, 16, 17, 18, 19]
+        )
+
+        let chips = (0 ..< 5).map { index in
+            SharedPlanChipLine.Chip(
+                id: "member-\(index)",
+                member: nil,
+                name: "Member \(index)",
+                quantity: 1,
+                isFullyBought: false,
+                isMe: index == 2
+            )
+        }
+        let chipLine = SharedPlanChipLine(chips: chips)
+        let kept = chipLine.shown(hiding: chips.count - 1)
+        XCTAssertEqual(kept.map(\.id), ["member-2"])
+        XCTAssertEqual(SharedPlanChipLine(chips: []).shown(hiding: 0), [])
+    }
+
     func testPlanAndProfileNamesEnforceDistinctScalarBoundsBeforeEnqueue() throws {
         XCTAssertNoThrow(try SharedPlanValidation.normalizedPlanName(String(repeating: "界", count: 100)))
         XCTAssertThrowsError(

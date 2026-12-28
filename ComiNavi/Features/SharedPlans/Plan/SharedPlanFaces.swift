@@ -102,6 +102,21 @@ struct SharedPlanChipLine: View {
     /// At most this many faces; the names still list everyone who fits.
     private static let maximumFaces = 3
 
+    static let maximumFittingCandidates = 8
+
+    /// Hidden-chip counts tried as non-truncating candidates in
+    /// `ViewThatFits`, capped at `maximumFittingCandidates` so the candidate
+    /// list can be unrolled without `ForEach` (avoiding SwiftUI's off-main
+    /// `ForEachState.item` layout crash, COMINAVI-17).
+    static func candidateHiddenCounts(forChipCount count: Int) -> [Int] {
+        guard count > 1 else { return [0] }
+        if count <= maximumFittingCandidates {
+            return Array(0 ..< count)
+        }
+        let tailStart = count - (maximumFittingCandidates - 1)
+        return [0] + Array(tailStart ..< count)
+    }
+
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
@@ -109,19 +124,30 @@ struct SharedPlanChipLine: View {
                 names(chips, hidden: 0)
             }
         } else {
+            let counts = Self.candidateHiddenCounts(forChipCount: chips.count)
+            let maxHidden = max(0, chips.count - 1)
             HStack(spacing: 8) {
                 faces
                 ViewThatFits(in: .horizontal) {
-                    ForEach(0 ... max(0, chips.count - 1), id: \.self) { hidden in
-                        names(shown(hiding: hidden), hidden: hidden)
-                            .lineLimit(1)
-                            .fixedSize()
-                    }
-                    names(shown(hiding: chips.count - 1), hidden: chips.count - 1)
+                    if counts.count > 0 { fittingCandidate(hiding: counts[0]) }
+                    if counts.count > 1 { fittingCandidate(hiding: counts[1]) }
+                    if counts.count > 2 { fittingCandidate(hiding: counts[2]) }
+                    if counts.count > 3 { fittingCandidate(hiding: counts[3]) }
+                    if counts.count > 4 { fittingCandidate(hiding: counts[4]) }
+                    if counts.count > 5 { fittingCandidate(hiding: counts[5]) }
+                    if counts.count > 6 { fittingCandidate(hiding: counts[6]) }
+                    if counts.count > 7 { fittingCandidate(hiding: counts[7]) }
+                    names(shown(hiding: maxHidden), hidden: maxHidden)
                         .lineLimit(1)
                 }
             }
         }
+    }
+
+    private func fittingCandidate(hiding hidden: Int) -> some View {
+        names(shown(hiding: hidden), hidden: hidden)
+            .lineLimit(1)
+            .fixedSize()
     }
 
     private var faces: some View {
@@ -150,7 +176,7 @@ struct SharedPlanChipLine: View {
     }
 
     /// The chips with `hidden` of them left out: the last ones, never yours.
-    private func shown(hiding hidden: Int) -> [Chip] {
+    func shown(hiding hidden: Int) -> [Chip] {
         var shown = chips
         var removed = 0
         var index = shown.count - 1
