@@ -1,4 +1,5 @@
 @testable import ComiNavi
+import UIKit
 import XCTest
 
 final class ProfileNameEditorTests: XCTestCase {
@@ -86,5 +87,25 @@ final class ProfileNameEditorTests: XCTestCase {
 
         XCTAssertEqual(editor.draft, "Mika")
         XCTAssertNil(editor.message)
+    }
+
+    @MainActor
+    func testCaretMovesToEndOfNonASCIINameWithoutUTF8IndexMismatch() throws {
+        let name = "東風・みか🎨"
+        let field = UITextField()
+        field.text = name
+        field.selectedTextRange = field.textRange(
+            from: field.beginningOfDocument,
+            to: field.beginningOfDocument
+        )
+
+        XCTAssertTrue(ActiveTextFieldCaret.moveToEnd(of: field))
+
+        let range = try XCTUnwrap(field.selectedTextRange)
+        XCTAssertTrue(range.isEmpty)
+        XCTAssertEqual(
+            field.offset(from: field.beginningOfDocument, to: range.start),
+            (name as NSString).length
+        )
     }
 }

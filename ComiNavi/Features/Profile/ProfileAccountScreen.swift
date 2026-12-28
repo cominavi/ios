@@ -33,8 +33,6 @@ struct ProfileAccountScreen: View {
 
     @State private var nameEditor = ProfileNameEditor(saved: "")
     @FocusState private var isNameFocused: Bool
-    /// The caret in the name field; focus puts it after the name.
-    @State private var nameSelection: TextSelection?
     /// Set by Return on a name that is too long, so the focus change that
     /// follows puts the focus back instead of saving.
     @State private var keepsNameFocusAfterReturn = false
@@ -70,7 +68,12 @@ struct ProfileAccountScreen: View {
                 // The name is aligned to the trailing edge, so a tap on the
                 // row's empty middle put the caret before it, and what the
                 // person typed went in front of the name (cominavi/cominavi#110).
-                nameSelection = TextSelection(insertionPoint: nameEditor.draft.endIndex)
+                let focusedDraft = nameEditor.draft
+                ActiveTextFieldCaret.moveToEndOfFirstResponder()
+                DispatchQueue.main.async {
+                    guard isNameFocused, nameEditor.draft == focusedDraft else { return }
+                    ActiveTextFieldCaret.moveToEndOfFirstResponder()
+                }
                 return
             }
             if keepsNameFocusAfterReturn {
@@ -251,7 +254,6 @@ struct ProfileAccountScreen: View {
                         }
                     }
                 ),
-                selection: $nameSelection,
                 prompt: Text(profileStore.profile?.displayName ?? "")
             ) {
                 Text("Name", tableName: "Profile")
@@ -635,5 +637,46 @@ private struct CameraPicker: UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
             onFinish(nil)
         }
+    }
+}
+
+@MainActor
+enum ActiveTextFieldCaret {
+    /// Moves `field`'s caret to `endOfDocument` via UIKit's `UITextInput` API
+    /// unless an IME marked-text composition is active. Avoids SwiftUI
+    /// `TextSelection(insertionPoint:)`, which on iOS 18 passes a UTF-8
+    /// `String.Index` into `UITextField`'s UTF-16 bridged `NSString` and traps
+    /// on non-ASCII display names (Sentry COMINAVI-1M).
+    @discardableResult
+    static func moveToEnd(of field: UITextField) -> Bool {
+        guard field.markedTextRange == nil,
+              let end = field.textRange(from: field.endOfDocument, to: field.endOfDocument)
+        else { return false }
+        field.selectedTextRange = end
+        return true
+    }
+
+    static func moveToEndOfFirstResponder() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                if let field = firstResponderTextField(in: window) {
+                    moveToEnd(of: field)
+                    return
+                }
+            }
+        }
+    }
+
+    private static func firstResponderTextField(in root: UIView) -> UITextField? {
+        if let field = root as? UITextField, field.isFirstResponder {
+            return field
+        }
+        for subview in root.subviews {
+            if let found = firstResponderTextField(in: subview) {
+                return found
+            }
+        }
+        return nil
     }
 }
