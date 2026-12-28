@@ -522,6 +522,72 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         }
     }
 
+    func testUndoRestoresAFormerMembersPurchasedWantWithoutRenamingIt() async throws {
+        let plan = try await BoardPlan()
+        let id = try await plan.want("Set", price: 500, by: "kai")
+        try await plan.claim(id, buyer: "aoi", 1, by: "aoi")
+        try await plan.bought(id, 1, by: "aoi")
+        let group = try await plan.board(me: "mika").circles[0]
+        let item = group.items[0]
+        let removal = try Planner.removeWant(item.wants[0], item: item, in: group)
+        try await plan.apply(removal.mutations, by: "mika")
+        let board = try await plan.board(me: "mika")
+        XCTAssertFalse(board.isActiveMember("kai"))
+        let undo = Planner.undo(removal.undoRecord(), board: board)
+        XCTAssertFalse(undo.keptLaterChanges)
+        guard case let .createNeed(restore, _) = undo.mutations.first else {
+            return XCTFail("Expected a presence-only reactivation")
+        }
+        XCTAssertTrue(restore.itemName.isEmpty)
+        XCTAssertNil(restore.unitPrice)
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(restored.wants, item.wants)
+    }
+
+    func testCollapsingPriceGroupsKeepsTheDestinationPaidPriceAndUndoesBothMarks() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Set", price: 500, by: "ren")
+        try await plan.want("Set", price: 800, by: "hina")
+        let items = try await plan.board(me: "mika").circles[0].items
+        let source = try XCTUnwrap(items.first { $0.listedPrice == 500 })
+        let target = try XCTUnwrap(items.first { $0.listedPrice == 800 })
+        try await plan.mark(source.pricePaidKey, .integer(450), by: "ren")
+        try await plan.mark(target.pricePaidKey, .integer(750), by: "hina")
+        let group = try await plan.board(me: "mika").circles[0]
+        let writes = try Planner.editNameAndPrice(of: source, in: group, name: "Set", price: 800)
+        try await plan.apply(writes.mutations, by: "mika")
+        let merged = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(merged.price, 750)
+        let board = try await plan.board(me: "mika")
+        let undo = Planner.undo(writes.undoRecord(), board: board)
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.board(me: "mika").circles[0]
+        XCTAssertEqual(restored.communication[source.pricePaidKey], .integer(450))
+        XCTAssertEqual(restored.communication[target.pricePaidKey], .integer(750))
+        XCTAssertEqual(restored.communication[merged.pricePaidKey], .null)
+    }
+
+    func testSheetFollowsOriginalWantAfterMergingIntoAnOlderItemAndUndoing() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Book", by: "ren")
+        let id = try await plan.want("Set", by: "hina")
+        let group = try await plan.board(me: "mika").circles[0]
+        let original = try XCTUnwrap(group.items.first { $0.name == "Set" })
+        var selection = SharedPlanItemSelection(hash: original.hash)
+        selection.follow(original)
+        let writes = try Planner.editNameAndPrice(of: original, in: group, name: "Book", price: nil)
+        try await plan.apply(writes.mutations, by: "mika")
+        let board = try await plan.board(me: "mika")
+        let merged = try XCTUnwrap(selection.item(in: board.circles[0]))
+        XCTAssertEqual(merged.wants.map(\.requesterUserID), ["ren", "hina"])
+        selection.follow(merged)
+        let undo = Planner.undo(writes.undoRecord(), board: board)
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.board(me: "mika").circles[0]
+        XCTAssertEqual(selection.item(in: restored)?.wants.map(\.needID), [id])
+    }
+
     // MARK: Decisions
 
     func testCountBothRecordsBaseAndBothChangesAndClosesTheQuestion() async throws {
@@ -647,15 +713,22 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(undo.mutations, [])
     }
 
-    func testUndoDoesNotRecreateRequestsForDepartedMembers() async throws {
+    func testUndoWholeItemRemovalRestoresOnlyTheRetainedWantForADepartedMember() async throws {
         let plan = try await BoardPlan()
         try await plan.want("Book", by: "kai")
         let board = try await plan.board(me: "mika")
         let removal = try Planner.removeForEveryone(board.circles[0].items[0], in: board.circles[0])
         try await plan.apply(removal.mutations, by: "mika")
         let undo = Planner.undo(removal.undoRecord(), board: try await plan.board(me: "mika"))
-        XCTAssertTrue(undo.keptLaterChanges)
-        XCTAssertEqual(undo.mutations, [])
+        XCTAssertFalse(undo.keptLaterChanges)
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(restored.wants, board.circles[0].items[0].wants)
+        XCTAssertThrowsError(try Planner.addWant(
+            for: "kai", item: restored, in: board.circles[0], board: board
+        )) {
+            XCTAssertEqual($0 as? SharedPlanWritePlanError, .notAnActiveMember("kai"))
+        }
     }
 
     func testCompetingCircleRootsRequireResolutionBeforeRemoval() async throws {

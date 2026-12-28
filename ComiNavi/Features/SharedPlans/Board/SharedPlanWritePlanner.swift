@@ -196,7 +196,10 @@ enum SharedPlanWritePlanner {
         let hashes = circle.itemHashes(afterEditing: item, name: trimmed, price: price)
         var fields = circle.communicationFieldCount
         var copied: Set<String> = []
-        for source in circle.items {
+        // If a price split collapses, even the destination gets a new hash.
+        // Move its marks first, then fill only missing marks from the edited item.
+        let sources = circle.items.filter { $0.hash != item.hash } + [item]
+        for source in sources {
             guard let hash = hashes[source.hash], hash != source.hash else { continue }
             for prefix in ["so1.", "pp."] {
                 let old = prefix + source.hash
@@ -860,9 +863,9 @@ enum SharedPlanWritePlanner {
 
             case let .removedNeed(previous):
                 guard !handledNeeds.contains(previous.id) else { continue }
-                guard disputed[previous.id] == nil, wants[previous.id] == nil,
-                      board.me == previous.requesterUserID || board.isActiveMember(previous.requesterUserID)
-                else {
+                // Presence-only Undo also restores a former member's want.
+                // The store verifies its requester against the retained need.
+                guard disputed[previous.id] == nil, wants[previous.id] == nil else {
                     result.keptLaterChanges = true
                     continue
                 }

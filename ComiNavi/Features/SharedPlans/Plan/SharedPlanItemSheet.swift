@@ -7,6 +7,29 @@ struct SharedPlanItemReference: Identifiable, Hashable {
     var id: String { SharedPlanBoardRows.itemID(wcID: wcID, hash: hash) }
 }
 
+/// Keep following the original want through a rename, merge and Undo.
+/// If it is removed, stay on the same row while other wants remain.
+struct SharedPlanItemSelection {
+    private var hash: String
+    private var needID: UUID?
+
+    init(hash: String) { self.hash = hash }
+
+    func item(in circle: SharedPlanBoard.Circle) -> SharedPlanBoard.Item? {
+        if let needID, let item = circle.items.first(where: { $0.wants.contains { $0.needID == needID } }) {
+            return item
+        }
+        return circle.items.first { $0.hash == hash }
+    }
+
+    mutating func follow(_ item: SharedPlanBoard.Item) {
+        hash = item.hash
+        if !item.wants.contains(where: { $0.needID == needID }) {
+            needID = item.wants.first?.needID
+        }
+    }
+}
+
 /// Everything about one item, with every action visible (design §5.6).
 struct SharedPlanItemSheet: View {
     let model: SharedPlanPlanModel
@@ -14,7 +37,7 @@ struct SharedPlanItemSheet: View {
 
     @State private var actions: SharedPlanActionCenter
     @State private var editing = false
-    @State private var visibleNeedIDs: Set<UUID> = []
+    @State private var selection: SharedPlanItemSelection
     @State private var showsUnsentChanges = false
     @State private var isRetrying = false
     @State private var retryFailure: String?
@@ -28,6 +51,7 @@ struct SharedPlanItemSheet: View {
     init(model: SharedPlanPlanModel, reference: SharedPlanItemReference) {
         self.model = model
         self.reference = reference
+        _selection = State(initialValue: SharedPlanItemSelection(hash: reference.hash))
         _actions = State(initialValue: SharedPlanActionCenter(
             store: model.store,
             planID: model.planID,
@@ -38,13 +62,8 @@ struct SharedPlanItemSheet: View {
     private var board: SharedPlanBoard? { model.board }
     private var circle: SharedPlanBoard.Circle? { board?.circle(reference.wcID) }
     private var item: SharedPlanBoard.Item? {
-        // A shared rename changes the hash. Keep following the same want
-        // through the edit and its Undo instead of showing a removed item.
-        if !visibleNeedIDs.isEmpty,
-           let current = circle?.items.first(where: { $0.wants.contains { visibleNeedIDs.contains($0.needID) } }) {
-            return current
-        }
-        return circle?.items.first { $0.hash == reference.hash }
+        guard let circle else { return nil }
+        return selection.item(in: circle)
     }
 
     var body: some View {
@@ -69,8 +88,8 @@ struct SharedPlanItemSheet: View {
         // The toast sits above the bottom bar: the capsule row, 50 pt and
         // its 8 pt margin, and the reason line above it.
         .sharedPlanActions(actions, toastClearance: toastClearance)
-        .onChange(of: item?.wants.map(\.needID), initial: true) { _, ids in
-            if let ids { visibleNeedIDs = Set(ids) }
+        .onChange(of: item, initial: true) { _, item in
+            if let item { selection.follow(item) }
         }
         .sheet(isPresented: $editing) {
             if let item, let circle {
