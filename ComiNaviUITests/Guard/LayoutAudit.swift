@@ -328,6 +328,20 @@ enum LayoutAudit {
                 && !placed.contains { $0.inKeyboard && $0.isAncestor(of: element) }
         }
         var findings: [AuditFinding] = []
+        // A bottom tab bar starts above its buttons. At the end of a
+        // scroll, even the part above their hit areas can hide a row.
+        if scrolledToEnd {
+            for bar in placed where bar.node.type == "TabBar" && isShown(bar)
+                && bar.visible.minY > window.midY && bar.visible.width > bar.visible.height {
+                for item in content where item.scroller != nil && !item.inBar && !item.inCanvas {
+                    guard !item.visible.intersection(bar.visible).isEmpty else { continue }
+                    findings.append(AuditFinding(
+                        rule: .overlap, element: item.node.name, other: bar.node.name,
+                        detail: "the scrolled content ends at \(item.visible.maxY) below the tab bar's top at \(bar.visible.minY)"
+                    ))
+                }
+            }
+        }
         for i in content.indices {
             for j in content.indices where j > i {
                 let a = content[i], b = content[j]
@@ -381,11 +395,7 @@ enum LayoutAudit {
                 // bottom can never come out (#110 PA2).
                 // Content mid-scroll under a bar (a navigation bar, the
                 // sheet's grabber), which the system places.
-                if a.scroller != b.scroller, a.inBar != b.inBar, (a.inBar ? b : a).scroller != nil {
-                    let bar = a.inBar ? a : b
-                    // At the end, check the bottom tabs like any fixed control.
-                    guard scrolledToEnd, bar.types.contains("TabBar"), bar.visible.minY > window.midY else { continue }
-                }
+                if a.scroller != b.scroller, a.inBar != b.inBar, (a.inBar ? b : a).scroller != nil { continue }
                 // The chrome must lie inside the scroll view that passes
                 // under it: a scrolling card that runs into chrome at its
                 // edge (the callout over the compass) collides.
