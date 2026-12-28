@@ -6868,6 +6868,41 @@
         }
       }
     },
+    "Choose between the buyer counts in Decide first." : {
+      "comment" : "Concurrent buyer counts need an explicit choice",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose between the buyer counts in Decide first."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先に「決める」で買う数を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "먼저 ‘정하기’에서 구매 수량을 선택해 주세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先在「决定」中选择购买数量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在「決定」中選擇購買數量"
+          }
+        }
+      }
+    },
     "Combine Lists" : {
       "comment" : "Decide: combine two copies of a circle into one",
       "localizations" : {
@@ -17362,6 +17397,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "誰欠誰"
+          }
+        }
+      }
+    },
+    "Updated buyers" : {
+      "comment" : "Undo toast after changing who buys an item or how many",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updated buyers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "買う人と個数を更新しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사는 사람과 수량을 바꿨어요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更新购买人和数量"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更新購買人和數量"
           }
         }
       }

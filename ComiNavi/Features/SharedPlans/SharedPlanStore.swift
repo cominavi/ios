@@ -3798,6 +3798,42 @@ final class SharedPlanStore {
             planID: planID,
             now: now
         )
+        return outcome(for: writes, completed: completed, failure: failure)
+    }
+
+    /// Re-read under the same locks as Undo. Two quick taps can arrive
+    /// before the published board reflects the first one. Each needs its
+    /// own previous values, including any newly disputed buyer counts.
+    func performBuyerEdit(
+        _ edit: SharedPlanWritePlanner.BuyerEdit,
+        buyer: String,
+        wcID: Int,
+        itemHash: String,
+        planID: String,
+        now: Date = Date()
+    ) async throws -> BatchOutcome {
+        await acquireAuthorityOperation()
+        await acquireContentOperation()
+        defer {
+            releaseContentOperation()
+            releaseAuthorityOperation()
+        }
+
+        let source = try await document(for: planID).boardSource()
+        let board = SharedPlanBoard.make(
+            source: source, members: membersByPlanID[planID] ?? [], me: actorUserID()
+        )
+        guard let circle = board.circle(wcID), let item = board.item(wcID: wcID, hash: itemHash) else {
+            throw SharedPlanError.planNotFound
+        }
+        let writes = try SharedPlanWritePlanner.editBuyer(buyer, edit, of: item, in: circle, board: board)
+        let (completed, failure) = try await performLockedBatch(writes.mutations, planID: planID, now: now)
+        return outcome(for: writes, completed: completed, failure: failure)
+    }
+
+    private func outcome(
+        for writes: SharedPlanWritePlan, completed: Int, failure: SharedPlanError?
+    ) -> BatchOutcome {
         // An action with nothing to take back, such as an answer to a
         // disagreement, offers no Undo.
         let undo = writes.undoRecord(committed: completed)

@@ -70,6 +70,7 @@ enum SharedPlanWritePlanError: Error, Equatable, Sendable {
     case alreadyBought
     /// A quantity below what is already bought.
     case belowBought(minimum: Int)
+    case disputedAllocation
     case invalidQuantity
     case invalidPrice
     /// The circle holds 60 fields; a new mark would not fit.
@@ -250,6 +251,116 @@ enum SharedPlanWritePlanner {
         for want in item.wants where want.unclaimed > 0 {
             let current = want.allocations[buyer] ?? 0
             appendAllocation(&plan, want: want, buyer: buyer, from: current, to: current + want.unclaimed)
+        }
+        return plan
+    }
+
+    enum BuyerEdit {
+        case set(Int)
+        case adjust(by: Int)
+        case move(to: String)
+    }
+
+    /// Edit one person's share of the whole item. A move names the source
+    /// explicitly, even when several people are already buying it.
+    static func editBuyer(
+        _ buyer: String,
+        _ edit: BuyerEdit,
+        of item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle,
+        board: SharedPlanBoard
+    ) throws -> SharedPlanWritePlan {
+        try requireEditable(circle)
+        guard board.isActiveMember(buyer) else {
+            throw SharedPlanWritePlanError.notAnActiveMember(buyer)
+        }
+        var totals = item.buyerQuantities
+        let current = totals[buyer] ?? 0
+        let target: String
+        let quantity: Int
+        switch edit {
+        case let .move(destination):
+            guard board.isActiveMember(destination) else {
+                throw SharedPlanWritePlanError.notAnActiveMember(destination)
+            }
+            guard buyer != destination, current > 0 else { return SharedPlanWritePlan(circle: circle.key) }
+            totals[buyer] = 0
+            target = destination
+            quantity = min(item.wanted, current + (totals[target] ?? 0))
+        case let .set(value):
+            guard (0...item.wanted).contains(value) else { throw SharedPlanWritePlanError.invalidQuantity }
+            target = buyer
+            quantity = value
+        case let .adjust(delta):
+            target = buyer
+            quantity = min(item.wanted, max(0, current + delta))
+        }
+        guard target != buyer || quantity != current else { return SharedPlanWritePlan(circle: circle.key) }
+        totals[target] = quantity
+
+        // Increasing a share uses free copies first. When full, take from
+        // the largest shares first so two + taps split 3 into 1, 1, 1.
+        // Lowering a share never cancels another person's outstanding claim.
+        var excess = totals.values.reduce(0, +) - item.wanted
+        if excess > 0, target == buyer, quantity > current {
+            var bought: [String: Int] = [:]
+            for want in item.wants {
+                for part in want.buyers {
+                    bought[part.userID, default: 0] += part.boughtPart
+                }
+            }
+            let others = item.buyerUserIDs.reversed().filter { $0 != buyer }
+                .sorted { totals[$0, default: 0] > totals[$1, default: 0] }
+            for keepBought in [true, false] {
+                for other in others where excess > 0 {
+                    let floor = keepBought ? bought[other] ?? 0 : 0
+                    let take = min(excess, (totals[other] ?? 0) - floor)
+                    totals[other, default: 0] -= take
+                    excess -= take
+                }
+            }
+        }
+
+        // Keep bought copies on their original wants, then other existing
+        // claims, oldest first. Repack any overflow into free wants once
+        // the totals fit, even if a particular want was over-claimed.
+        var room = item.wants.map { excess > 0 ? max($0.wanted, $0.claimed) : $0.wanted }
+        var allocations = item.wants.map { _ in [String: Int]() }
+        func place(_ amount: Int, for id: String, at index: Int) {
+            let count = min(amount, room[index], totals[id] ?? 0)
+            guard count > 0 else { return }
+            room[index] -= count
+            totals[id, default: 0] -= count
+            allocations[index][id, default: 0] += count
+        }
+        for bought in [true, false] {
+            for (index, want) in item.wants.enumerated() {
+                for part in want.buyers {
+                    place(bought ? part.boughtPart : part.unbought, for: part.userID, at: index)
+                }
+            }
+        }
+        var ids = item.buyerUserIDs
+        if !ids.contains(target) { ids.append(target) }
+        for id in ids where (totals[id] ?? 0) > 0 {
+            for index in item.wants.indices where room[index] > 0 {
+                place(room[index], for: id, at: index)
+            }
+        }
+
+        var plan = SharedPlanWritePlan(circle: circle.key)
+        for (index, want) in item.wants.enumerated() {
+            for id in ids {
+                let previous = want.allocations[id] ?? 0
+                let written = allocations[index][id] ?? 0
+                guard previous != written else { continue }
+                // A regular register write would silently settle concurrent
+                // values. Only Decide may choose between those candidates.
+                guard !board.decisions.contains(where: {
+                    $0.needID == want.needID && $0.kind == .allocation(buyerUserID: id)
+                }) else { throw SharedPlanWritePlanError.disputedAllocation }
+                appendAllocation(&plan, want: want, buyer: id, from: previous, to: written)
+            }
         }
         return plan
     }
