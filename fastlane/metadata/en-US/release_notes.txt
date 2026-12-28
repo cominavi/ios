@@ -1,2 +1,2 @@
-- Account & "Find Circles from X": fixed a rare crash that could occur when laying out multi-line header text.
+- Profile & "Find Circles from X": fixed a rare crash that could occur when laying out multi-line headers or row labels.
 - Shared Plans: automatically retries opening local storage after a temporary failure (such as resuming while the device is locked or waking in the background), and waits until local data has loaded before refreshing.
