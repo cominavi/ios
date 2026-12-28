@@ -153,6 +153,17 @@ struct SharedPlanBoard: Equatable, Sendable {
         var price: Int? { pricePaid?.yen ?? listedPrice }
         var soldOutKey: String { "so1.\(hash)" }
         var pricePaidKey: String { "pp.\(hash)" }
+        /// Active claims across all wants, including already bought copies.
+        var buyerQuantities: [String: Int] {
+            var quantities: [String: Int] = [:]
+            for want in wants {
+                for buyer in want.buyers {
+                    quantities[buyer.userID, default: 0] += buyer.allocation
+                }
+            }
+            return quantities
+        }
+
         var wantsNeedingBuyer: [Want] { wants.filter { $0.unclaimed > 0 } }
     }
 

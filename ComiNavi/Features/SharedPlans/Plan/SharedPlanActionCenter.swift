@@ -274,6 +274,23 @@ final class SharedPlanActionCenter {
         }
     }
 
+    func editBuyer(
+        _ buyer: String,
+        _ edit: SharedPlanWritePlanner.BuyerEdit,
+        of item: SharedPlanBoard.Item,
+        in circle: SharedPlanBoard.Circle
+    ) {
+        selectionFeedback += 1
+        let message = String(localized: "Updated buyers", table: "SharedPlans", comment: "Undo toast after changing who buys an item or how many")
+        Task {
+            await send(undo: message) {
+                try await store.performBuyerEdit(
+                    edit, buyer: buyer, wcID: circle.key.wcID, itemHash: item.hash, planID: planID
+                )
+            }
+        }
+    }
+
     func putOnList(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, buyer: String) {
         guard let board = board() else { return }
         let who = SharedPlanText.name(buyer, in: board)
@@ -539,8 +556,13 @@ final class SharedPlanActionCenter {
 
     @discardableResult
     private func send(_ writes: SharedPlanWritePlan, undo message: String) async -> Bool {
+        await send(undo: message) { try await store.perform(writes, planID: planID) }
+    }
+
+    @discardableResult
+    private func send(undo message: String, _ commit: () async throws -> SharedPlanStore.BatchOutcome) async -> Bool {
         do {
-            let outcome = try await store.perform(writes, planID: planID)
+            let outcome = try await commit()
             if let record = outcome.undo {
                 offerUndo(message, record)
             }
@@ -552,6 +574,9 @@ final class SharedPlanActionCenter {
                 return false
             }
             return true
+        } catch let error as SharedPlanWritePlanError {
+            AppToast.showError(Self.text(for: error), subtitle: nil)
+            return false
         } catch {
             AppToast.showError(
                 String(localized: "Couldn't change the plan", table: "SharedPlans", comment: "Toast when a change could not be recorded"),
@@ -647,6 +672,8 @@ final class SharedPlanActionCenter {
             String(localized: "Already bought, so it stays.", table: "SharedPlans", comment: "Error: a bought item cannot be removed")
         case let .belowBought(minimum):
             String(localized: "\(minimum) already bought, so it can't go lower.", table: "SharedPlans", comment: "Error: a quantity below what is bought")
+        case .disputedAllocation:
+            String(localized: "Choose between the buyer counts in Decide first.", table: "SharedPlans", comment: "Concurrent buyer counts need an explicit choice")
         case .invalidQuantity:
             String(localized: "Enter a number from 1 to 999.", table: "SharedPlans", comment: "Error")
         case .invalidPrice:
