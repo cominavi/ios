@@ -291,35 +291,17 @@ final class SharedPlanActionCenter {
         }
     }
 
-    func putOnList(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, buyer: String) {
+    func enterBuyerQuantity(_ buyer: String, of item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
         guard let board = board() else { return }
-        let who = SharedPlanText.name(buyer, in: board)
-        run(undo: String(localized: "Put \(item.name) on \(who)'s list", table: "SharedPlans", comment: "Undo toast after putting an item on someone's list"), feedback: .selection) {
-            try SharedPlanWritePlanner.claim(item, for: buyer, in: circle, board: board)
-        }
-    }
-
-    func buyInstead(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
-        guard let board = board(), let me = board.me else { return }
-        let others = item.buyerUserIDs.filter { $0 != me }.map { SharedPlanText.name($0, in: board) }
-        let who = others.formatted(.list(type: .and))
-        question = Question(
-            title: item.name,
-            message: others.count > 1
-                ? String(localized: "\(who) are buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead when two or more others are buying; the argument is their names")
-                : String(localized: "\(who) is buying this. Buy it instead? \(who) will see the change.", table: "SharedPlans", comment: "Confirmation before Buy It Instead"),
-            choices: [Choice(title: String(localized: "Buy It Instead", table: "SharedPlans", comment: "Button")) { [weak self] in
-                self?.run(undo: String(localized: "You're buying \(item.name)", table: "SharedPlans", comment: "Undo toast after I'll Buy"), feedback: .selection) {
-                    try SharedPlanWritePlanner.buyInstead(item, in: circle, me: me)
-                }
-            }]
-        )
-    }
-
-    func stopBuying(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle) {
-        guard let me else { return }
-        run(undo: String(localized: "Stopped buying \(item.name)", table: "SharedPlans", comment: "Undo toast after Stop Buying")) {
-            try SharedPlanWritePlanner.stopBuying(item, in: circle, me: me)
+        let name = SharedPlanText.name(buyer, in: board)
+        numberEntry = NumberEntry(
+            title: String(localized: "Buying quantity for \(name)", table: "SharedPlans", comment: "Buyer quantity menu, including the member's name"),
+            message: "0–\(item.wanted)",
+            prefix: nil,
+            confirmTitle: String(localized: "Done", table: "SharedPlans", comment: "Button"),
+            range: 0 ... item.wanted
+        ) { [weak self] value in
+            self?.editBuyer(buyer, .set(value), of: item, in: circle)
         }
     }
 

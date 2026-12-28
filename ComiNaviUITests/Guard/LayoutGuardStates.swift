@@ -65,6 +65,12 @@ enum LayoutGuardStates {
             mask: .none, settle: BaselineProfileStates.scrolled, layoutSensitive: true,
             note: "Reminder Days: three days with their dates"
         ),
+        BaselineState(
+            "G09-plan-buyers-end", .sweepPlans, .after("P07-plan-item-sheet"),
+            steps: [.scrollToEnd(), .wait(.prefix("shared-plan-buyer-count-"))],
+            mask: .none, layoutSensitive: true,
+            note: "The item sheet expanded to show the active buyers and quantity controls"
+        ),
     ]
 
     /// The team scenario's Profile with the C109 Toolbox: the event layer

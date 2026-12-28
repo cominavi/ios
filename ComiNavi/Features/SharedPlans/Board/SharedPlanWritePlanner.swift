@@ -235,8 +235,7 @@ enum SharedPlanWritePlanner {
 
     // MARK: Claims
 
-    /// I'll Buy (buyer = you) or Put on Aoi's List (buyer = Aoi): every
-    /// want that needs a buyer, oldest first.
+    /// I'll Buy: every want that needs a buyer, oldest first.
     static func claim(
         _ item: SharedPlanBoard.Item,
         for buyer: String,
@@ -365,44 +364,7 @@ enum SharedPlanWritePlanner {
         return plan
     }
 
-    /// Buy It Instead: each other buyer keeps only what they have bought,
-    /// and you take the rest.
-    static func buyInstead(
-        _ item: SharedPlanBoard.Item,
-        in circle: SharedPlanBoard.Circle,
-        me: String
-    ) throws -> SharedPlanWritePlan {
-        try requireEditable(circle)
-        var plan = SharedPlanWritePlan(circle: circle.key)
-        for want in item.wants {
-            var taken = 0
-            for buyer in want.buyers where buyer.userID != me && buyer.unbought > 0 {
-                taken += buyer.unbought
-                appendAllocation(
-                    &plan, want: want, buyer: buyer.userID,
-                    from: buyer.allocation, to: buyer.boughtPart
-                )
-            }
-            guard taken > 0 else { continue }
-            let mine = want.allocations[me] ?? 0
-            appendAllocation(&plan, want: want, buyer: me, from: mine, to: mine + taken)
-        }
-        return plan
-    }
-
-    /// Stop Buying: your allocation comes down to what you have bought.
-    static func stopBuying(
-        _ item: SharedPlanBoard.Item,
-        in circle: SharedPlanBoard.Circle,
-        me: String
-    ) throws -> SharedPlanWritePlan {
-        try requireEditable(circle)
-        var plan = SharedPlanWritePlan(circle: circle.key)
-        appendStopBuying(&plan, item: item, me: me)
-        return plan
-    }
-
-    /// I Can't Get My Items Here: Stop Buying for every item, one batch.
+    /// I Can't Get My Items Here: release your unbought copies in one batch.
     static func cantGetHere(
         _ circle: SharedPlanBoard.Circle,
         me: String
