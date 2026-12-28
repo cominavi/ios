@@ -47,7 +47,8 @@ enum LayoutGuardStates {
                 .scrollUntilVisible(.id("item:19016572:7335cc61ed3a")),
                 .tap(.id("item:19016572:7335cc61ed3a")),
                 .wait(.id("shared-plan-item-more")),
-                .dragSheetToTop(.id("shared-plan-item-more")),
+                // Drag the subtitle in the center. Pressing More opens its menu.
+                .dragSheetToTop(.text("smycke")),
                 .wait(.id("shared-plan-add-for-someone")),
             ],
             mask: .none, layoutSensitive: true,
