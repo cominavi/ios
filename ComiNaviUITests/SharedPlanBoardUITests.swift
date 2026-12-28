@@ -225,6 +225,27 @@ final class SharedPlanBoardUITests: XCTestCase {
         XCTAssertFalse(page.exists)
     }
 
+    @MainActor
+    func testRemovingACircleWithPurchasesWarnsAndStillAllowsRemoval() throws {
+        let app = launchSummerRun()
+        let row = app.buttons[firstCircle]
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        row.tap()
+        let more = app.buttons["shared-plan-circle-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let remove = app.buttons["shared-plan-circle-remove"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertTrue(remove.isEnabled)
+        remove.tap()
+        let warning = app.staticTexts["Its items and recorded purchases leave the list for everyone."]
+        XCTAssertTrue(warning.waitForExistence(timeout: 5))
+        app.buttons["shared-plan-circle-confirm-removal"].tap()
+        XCTAssertTrue(wait(for: more, toExist: false))
+        XCTAssertTrue(app.buttons["lens:all"].waitForExistence(timeout: 5))
+        XCTAssertTrue(wait(for: row, toExist: false))
+    }
+
     // MARK: Helpers
 
     @MainActor
