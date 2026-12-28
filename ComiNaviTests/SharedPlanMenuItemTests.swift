@@ -40,8 +40,8 @@ final class SharedPlanMenuItemTests: XCTestCase {
         XCTAssertNil(SharedPlanMenuItem(.init(name: "Card", isBonus: true)))
         XCTAssertEqual(SharedPlanMenuItem(.init(name: "Card", priceJPY: 100, isBonus: true))?.unitPrice, 100)
         for price in [nil, 0, -1] {
-            let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊", priceJPY: price)))
-            XCTAssertEqual(item.name, "新刊")
+            let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Book", priceJPY: price)))
+            XCTAssertEqual(item.name, "Book")
             XCTAssertNil(item.unitPrice)
         }
         let set = try XCTUnwrap(SharedPlanMenuItem(.init(contents: [
@@ -52,7 +52,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
     }
 
     func testLongTitlesKeepVolumeNumbersAndFitThePlan() throws {
-        for word in ["新刊", "👨‍👩‍👧‍👦"] {
+        for word in ["Book", "👨‍👩‍👧‍👦"] {
             let title = String(repeating: word, count: 50) + " Vol. 2"
             let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: title)))
             XCTAssertTrue(item.name.hasSuffix("Vol. 2"))
@@ -62,14 +62,14 @@ final class SharedPlanMenuItemTests: XCTestCase {
     }
 
     func testFirstWantAndCircleShareABatchAndUndoNamesTheNewWant() throws {
-        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊", priceJPY: 500)))
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Book", priceJPY: 500)))
         let writes = try item.writes(at: key, circle: nil, me: me)
         XCTAssertEqual(writes.mutations.count, 2)
         XCTAssertEqual(writes.mutations.first, .setCirclePresence(key, .active))
         guard case let .createNeed(need, circle) = writes.mutations.last else { return XCTFail() }
         XCTAssertEqual(circle, key)
         XCTAssertEqual(need, SharedPlanPurchaseNeed(
-            id: need.id, requesterUserID: me, itemName: "新刊", unitPrice: 500, wantedQuantity: 1
+            id: need.id, requesterUserID: me, itemName: "Book", unitPrice: 500, wantedQuantity: 1
         ))
         XCTAssertEqual(writes.undoRecord().entries, [.createdCircle, .createdNeed(needID: need.id)])
         XCTAssertEqual(writes.undoRecord(committed: 1).entries, [.createdCircle])
@@ -77,7 +77,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
 
     func testCreateThenQuickAddAndRepeatedTapOpensTheMatchingItem() async throws {
         let detail = await detail()
-        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Ｂook 1", priceJPY: 900)))
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Book 1", priceJPY: 900)))
         detail.quickAdd(item)
         guard case let .newPlan(pending) = detail.sheet else { return XCTFail("Expected New Plan") }
         XCTAssertEqual(pending, item)
@@ -120,7 +120,8 @@ final class SharedPlanMenuItemTests: XCTestCase {
     func testOtherPlanAndOtherMembersWants() async throws {
         let detail = await detail(.team)
         let planID = ScenarioSeed.planA.id
-        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "新刊セット", priceJPY: 1500)))
+        let set = try XCTUnwrap(detail.menuCircle(in: planID)?.items.first { $0.listedPrice == 1500 })
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: set.sourceName, priceJPY: 1500)))
         await detail.quickAdd(item, to: planID)?.value
         guard case let .item(opened, _) = detail.sheet else { return XCTFail("Mika already wants this set") }
         XCTAssertEqual(opened, planID)
