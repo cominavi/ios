@@ -1803,6 +1803,40 @@ final class SharedPlanFoundationTests: XCTestCase {
         }
     }
 
+    func testFailedReactivationRollsBackTheEntireSharedEdit() async throws {
+        let document = try SharedPlanAutomergeDocument(
+            fixturePlanID: UUID().uuidString.lowercased(), comiketNo: 108, replicaID: UUID()
+        )
+        let key = try XCTUnwrap(SharedPlanCircleKey(comiketNo: 108, wcID: 505))
+        let first = SharedPlanPurchaseNeed(id: UUID(), requesterUserID: "ren", itemName: "Set", wantedQuantity: 1)
+        let second = SharedPlanPurchaseNeed(id: UUID(), requesterUserID: "yuki", itemName: "Set", wantedQuantity: 2)
+        try await document.addCircle(key, operationID: UUID(), actorUserID: "mika", authoredAt: Date())
+        for need in [first, second] {
+            try await document.createNeed(need, for: key, operationID: UUID(), actorUserID: "mika", authoredAt: Date())
+        }
+        let before = await document.heads()
+        var revised = first
+        revised.unitPrice = 500
+        var stale = second
+        stale.unitPrice = 500
+        stale.fulfilledQuantity = 1
+        let mutations: [SharedPlanDurableMutation] = [
+            .deleteNeed(first.id, circle: key), .createNeed(revised, circle: key),
+            .deleteNeed(second.id, circle: key), .createNeed(stale, circle: key),
+        ]
+        do {
+            _ = try await document.performDurableBatch(
+                mutations.map { ($0, UUID()) }, actorUserID: "mika",
+                authoredAt: Date(), pendingOperationIDs: []
+            ) { _, _ in XCTFail("A partial rename must never be persisted") }
+            XCTFail("A reactivation with stale purchase data must fail")
+        } catch {
+            XCTAssertEqual(error as? SharedPlanError, .syncProtocolViolation)
+        }
+        let after = await document.heads()
+        XCTAssertEqual(after, before)
+    }
+
     func testQuantityBoundAccepts999AndRejects1000() async throws {
         let document = try SharedPlanAutomergeDocument(
             fixturePlanID: UUID().uuidString.lowercased(),

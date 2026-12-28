@@ -389,9 +389,11 @@ actor SharedPlanAutomergeDocument {
     /// nor drops the live sync state, so the open socket sends the new
     /// changes incrementally.
     ///
-    /// A mutation that fails stops the batch; the operations before it stay
-    /// and are reported with the failure. If nothing changed, the failure is
-    /// thrown. If persistence fails, the document rolls back to the heads it
+    /// A mutation that fails stops the batch. A want edit must stay whole:
+    /// a failed reactivation would otherwise delete a want or split an item,
+    /// and a failed clamp could leave more purchases than requested. Other
+    /// actions report any operations completed before the failure.
+    /// If persistence fails, the document rolls back to the heads it
     /// had before the batch. Sync frames cannot be generated or received
     /// while the batch persists (`isPersistingDurableMutation`), so no
     /// unpersisted change leaves the device.
@@ -443,6 +445,15 @@ actor SharedPlanAutomergeDocument {
         guard !committed.isEmpty else {
             if let failure { throw failure }
             return nil
+        }
+        if let failure, mutations.contains(where: { mutation, _ in
+            switch mutation {
+            case .createNeed, .deleteNeed, .setWantedQuantity: true
+            default: false
+            }
+        }) {
+            try rollBack(toHeads: previousHeads)
+            throw failure
         }
 
         let pending = pendingOperationIDs + committed
