@@ -73,11 +73,16 @@ enum LayoutGuardStates {
         ),
         BaselineState(
             "G30-plan-from-item-list", .guardCases,
-            .launch(BaselineCircleStates.circle("team", 9721, enrichment: true)),
+            .launch(BaselineSweepStates.plans(
+                "summer-run", ready: BaselineSweepStates.boardReady,
+                extra: ["-cominavi-scenario-enrichment", "YES"]
+            )),
             steps: [
-                .wait(.id("circle-plan-add-item")),
-                .scrollUntilVisible(.id("circle-plan-add-item")),
-                .tap(.id("circle-plan-add-item")),
+                .scrollUntilVisible(.id("circle:19002241")),
+                .tap(.id("circle:19002241")),
+                .wait(.id("shared-plan-circle-page")),
+                .scrollUntilVisible(BaselineSweepStates.addAnItem),
+                .tap(BaselineSweepStates.addAnItem),
                 .wait(.id("shared-plan-menu-item")),
             ],
             mask: .none, layoutSensitive: true
