@@ -43,8 +43,8 @@ struct SharedPlanUndoRecord: Equatable, Sendable {
         /// Undone by the inverse change, so a purchase recorded in between survives.
         case fulfilled(needID: UUID, previous: Int, written: Int)
         case communication(key: String, previous: SharedPlanJSONValue?, written: SharedPlanJSONValue)
-        /// Undo the first add only while nothing else needs this circle.
-        case createdCircle
+        /// Includes any contents retained by an earlier removal.
+        case activatedCircle(previous: SharedPlanBoardSource.Circle?)
         /// Undone by deleting the want if nobody bought or claimed it since.
         case createdNeed(needID: UUID)
         /// Undone by `need.create` on the same ID with no item details, which
@@ -833,11 +833,17 @@ enum SharedPlanWritePlanner {
                     .setCommunication(previous ?? .null, key: field, circle: key)
                 )
 
-            case .createdCircle:
-                // Entries run in reverse, so the want is already scheduled
-                // for deletion unless someone claimed, bought or disputed it.
-                guard conflicts.isEmpty, circle.memo.isEmpty, circle.communication.isEmpty,
-                      wants.keys.allSatisfy({ result.mutations.contains(.deleteNeed($0, circle: key)) })
+            case let .activatedCircle(previous):
+                // The want comes first in reverse order. Restore the old
+                // removal only if everything else is as we found it.
+                let remaining = wants.filter { id, _ in
+                    !result.mutations.contains(.deleteNeed(id, circle: key))
+                }
+                let retained = previous?.wants ?? []
+                guard conflicts.isEmpty, circle.memo == (previous?.memo ?? ""),
+                      circle.communication == (previous?.communication ?? [:]),
+                      remaining.count == retained.count,
+                      retained.allSatisfy({ remaining[$0.need.id].map(need(of:)) == $0.need })
                 else {
                     result.keptLaterChanges = true
                     continue
