@@ -24,6 +24,18 @@ final class SharedPlanMenuItemTests: XCTestCase {
         return detail
     }
 
+    /// The store publishes board sources after committing the document.
+    private func waitForBoard(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !condition() {
+            guard ContinuousClock.now < deadline else {
+                XCTFail("The committed change did not reach the board")
+                throw CancellationError()
+            }
+            await Task.yield()
+        }
+    }
+
     func testParsedOffers() throws {
         XCTAssertNil(SharedPlanMenuItem(.init(name: "Card", isBonus: true)))
         XCTAssertEqual(SharedPlanMenuItem(.init(name: "Card", priceJPY: 100, isBonus: true))?.unitPrice, 100)
@@ -76,6 +88,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         let same = try XCTUnwrap(SharedPlanMenuItem(.init(name: "book1", priceJPY: 800)))
         await detail.quickAdd(same)?.value
 
+        try await waitForBoard { detail.menuCircle(in: plan.id) != nil }
         let circle = try XCTUnwrap(detail.menuCircle(in: plan.id))
         let reference = try XCTUnwrap(same.existing(in: circle, me: me))
         guard case let .item(planID, opened) = detail.sheet else { return XCTFail("Expected item sheet") }
@@ -86,7 +99,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         XCTAssertEqual(try item.writes(at: key, circle: circle, me: me).steps.count, 1)
         let record = try XCTUnwrap(detail.quickAddActions?.undoOffer?.record)
         try await detail.store.undo(record, planID: plan.id, me: me)
-        XCTAssertNil(detail.menuCircle(in: plan.id))
+        try await waitForBoard { detail.menuCircle(in: plan.id) == nil }
     }
 
     func testUndoKeepsLaterAdditionsToTheCircle() async throws {
@@ -99,6 +112,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         await detail.quickAdd(card)?.value
         let kept = try await detail.store.undo(record, planID: plan.id, me: me)
         XCTAssertTrue(kept)
+        try await waitForBoard { book.existing(in: detail.menuCircle(in: plan.id), me: me) == nil }
         let circle = try XCTUnwrap(detail.menuCircle(in: plan.id))
         XCTAssertEqual(circle.items.map(\.name), ["Card"])
     }
@@ -114,6 +128,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         let another = ScenarioSeed.planB.id
         await detail.quickAdd(item, to: another)?.value
         XCTAssertEqual(detail.quickAddActions?.planID, another)
+        try await waitForBoard { detail.menuCircle(in: another) != nil }
         let circle = try XCTUnwrap(detail.menuCircle(in: another))
         XCTAssertNotNil(item.existing(in: circle, me: me))
         XCTAssertNil(item.existing(in: circle, me: ScenarioCast.aoi.userID))

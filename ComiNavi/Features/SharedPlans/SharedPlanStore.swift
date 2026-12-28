@@ -3801,6 +3801,39 @@ final class SharedPlanStore {
         return outcome(for: writes, completed: completed, failure: failure)
     }
 
+    enum MenuItemResult {
+        case existing(SharedPlanItemReference)
+        case added(BatchOutcome)
+    }
+
+    /// The published board may still be catching up with a previous tap.
+    /// Match against the document under the same locks as the write, just
+    /// like Undo, so a second add cannot pass the check before we commit.
+    func addMenuItem(
+        _ item: SharedPlanMenuItem,
+        at key: SharedPlanCircleKey,
+        planID: String,
+        me: String
+    ) async throws -> MenuItemResult {
+        await acquireAuthorityOperation()
+        await acquireContentOperation()
+        defer {
+            releaseContentOperation()
+            releaseAuthorityOperation()
+        }
+
+        guard actorUserID() == me else { throw SharedPlanError.profileRequired }
+        let source = try await document(for: planID).boardSource()
+        let board = SharedPlanBoard.make(source: source, members: membersByPlanID[planID] ?? [], me: me)
+        let circle = board.circle(key.wcID)
+        if let reference = item.existing(in: circle, me: me) {
+            return .existing(reference)
+        }
+        let writes = try item.writes(at: key, circle: circle, me: me)
+        let (completed, failure) = try await performLockedBatch(writes.mutations, planID: planID, now: Date())
+        return .added(outcome(for: writes, completed: completed, failure: failure))
+    }
+
     /// Re-read under the same locks as Undo. Two quick taps can arrive
     /// before the published board reflects the first one. Each needs its
     /// own previous values, including any newly disputed buyer counts.

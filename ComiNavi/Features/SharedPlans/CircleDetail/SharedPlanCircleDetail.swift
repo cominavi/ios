@@ -146,14 +146,14 @@ final class SharedPlanCircleDetailModel {
         store.board(planID: planID, me: me)?.circle(key.wcID)
     }
 
-    /// Capture the destination at the tap. Serialize taps so a second row
-    /// sees the first row's new circle, and a double tap sees the new want.
+    /// Capture the destination at the tap, before a sync can change the order.
     @discardableResult
     func quickAdd(_ item: SharedPlanMenuItem, to target: String? = nil) -> Task<Void, Never>? {
         guard let planID = target ?? currentPlan?.id else {
             sheet = .newPlan(item: item)
             return nil
         }
+        // Keep the user's order even when the first tap has to connect.
         let task = Task { [lastQuickAdd] in
             await lastQuickAdd?.value
             await addOrOpen(item, in: planID)
@@ -176,22 +176,27 @@ final class SharedPlanCircleDetailModel {
             await waitForFirstSync(planID)
         }
         guard store.currentActorUserID == me, plans.contains(where: { $0.id == planID }) else { return }
-        let circle = menuCircle(in: planID)
-        if let reference = item.existing(in: circle, me: me) {
-            sheet = .item(planID: planID, reference: reference)
-            return
-        }
         let actions = SharedPlanActionCenter(store: store, planID: planID) { [weak self] in
             self?.store.board(planID: planID, me: self?.me)
         }
         if let reason = model(planID).disabledReason {
-            actions.explain(reason)
-            quickAddActions = actions
+            if let reference = item.existing(in: menuCircle(in: planID), me: me) {
+                sheet = .item(planID: planID, reference: reference)
+            } else {
+                actions.explain(reason)
+                quickAddActions = actions
+            }
             return
         }
         let message = String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too")
-        await actions.perform(undo: message) {
-            try item.writes(at: key, circle: circle, me: me)
+        await actions.send(undo: message) {
+            switch try await store.addMenuItem(item, at: key, planID: planID, me: me) {
+            case let .existing(reference):
+                sheet = .item(planID: planID, reference: reference)
+                return nil
+            case let .added(outcome):
+                return outcome
+            }
         }
         if actions.undoOffer != nil { quickAddActions = actions }
     }
