@@ -150,6 +150,24 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(atTheEnd.map(\.rule), [.overlap])
     }
 
+    func testBottomTabsCanCoverRowsOnlyWhileScrolling() {
+        let tree = app([
+            AuditNode("ScrollView", frame: window, children: [
+                AuditNode("Button", "Last circle", frame: rect(0, 620, 400, 160)),
+            ]),
+            AuditNode("TabBar", frame: rect(0, 717, 400, 83), children: [
+                AuditNode("Button", "Map", frame: rect(25, 721, 96, 54)),
+                AuditNode("Button", "Explore", frame: rect(101, 721, 96, 54)),
+            ]),
+        ])
+        XCTAssertEqual(findings(tree), [])
+        let atTheEnd = LayoutAudit.findings(in: tree, context: AuditContext(
+            window: window, safeArea: safeArea, language: "en", strings: nil, scrolledToEnd: true
+        ))
+        XCTAssertEqual(atTheEnd.map(\.rule), [.overlap, .overlap])
+        XCTAssertTrue(atTheEnd.allSatisfy { $0.element.contains("Last circle") })
+    }
+
     func testTwoSiblingTextsThatOverlapAreAnOverlap() {
         let tree = app([
             AuditNode("Cell", frame: rect(0, 200, 400, 44), children: [
