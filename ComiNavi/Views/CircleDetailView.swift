@@ -142,6 +142,9 @@ struct CircleDetailView: View {
             attendancePost: details?.enrichment?.attendancePost,
             shinagaki: shinagakiPosts,
             itemLists: itemLists,
+            itemPlan: itemLists.isEmpty ? nil : CircleItemPlan(availability: sharedPlanAvailability) { [screenModel] in
+                screenModel.isShowingSignIn = true
+            },
             onShowConfidence: onShowConfidence,
             about: hasAboutInformation
                 ? CircleDetailAbout(

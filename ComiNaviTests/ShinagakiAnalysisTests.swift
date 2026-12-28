@@ -497,13 +497,47 @@ final class ShinagakiAnalysisTests: XCTestCase {
     }
 
     @MainActor
+    func testQuickAddFollowsPlanAvailabilityAndSkipsUnpricedBonuses() throws {
+        let list = try XCTUnwrap(self.list(products: [
+            product("Book", price: 1500),
+            product("Card", extra: ["category": "bonus"]),
+            product("Paper", price: 0),
+        ]))
+        let view = CircleItemListView(list: list, postID: "7")
+        func buttons() -> [UIButton] {
+            view.descendants.compactMap { $0 as? UIButton }.filter {
+                $0.accessibilityIdentifier?.hasPrefix("shinagaki-plan-") == true
+            }
+        }
+        XCTAssertTrue(buttons().isEmpty)
+        var signIns = 0
+        let plan = CircleItemPlan(availability: .signedOut) { signIns += 1 }
+        view.update(plan: plan)
+        view.update(plan: plan)
+        let (window, _) = page(view)
+        XCTAssertEqual(buttons().map(\.accessibilityValue), ["Book", "Paper"])
+        for size in [UIContentSizeCategory.large, .accessibilityExtraExtraExtraLarge] {
+            window.traitOverrides.preferredContentSizeCategory = size
+            window.layoutIfNeeded()
+            for button in buttons() {
+                XCTAssertGreaterThanOrEqual(button.bounds.width, 44)
+                XCTAssertGreaterThanOrEqual(button.bounds.height, 44)
+            }
+        }
+        buttons().first?.sendActions(for: .primaryActionTriggered)
+        XCTAssertEqual(signIns, 1)
+        view.update(plan: CircleItemPlan(availability: .hidden) { XCTFail() })
+        XCTAssertTrue(buttons().isEmpty)
+    }
+
+    @MainActor
     func testLongListIsFoldedAndAShortOneIsNot() throws {
         for (count, visible) in [(10, 10), (11, 8), (30, 8)] {
             let list = try XCTUnwrap(self.list(products: (0 ..< count).map { product("i\($0)", price: 100) }))
             let view = CircleItemListView(list: list, postID: "7")
             let rows = view.descendants.filter { !($0 is UILabel) && $0.accessibilityLabel?.hasPrefix("i") == true }
             XCTAssertEqual(rows.count, count)
-            XCTAssertEqual(rows.filter { !$0.isHidden }.count, visible)
+            XCTAssertEqual(rows.filter { !$0.isHiddenInList }.count, visible)
         }
     }
 
@@ -831,5 +865,7 @@ private final class StubService: @unchecked Sendable {
 }
 
 private extension UIView {
+    var isHiddenInList: Bool { isHidden || superview?.isHiddenInList == true }
+
     var descendants: [UIView] { subviews.flatMap { [$0] + $0.descendants } }
 }

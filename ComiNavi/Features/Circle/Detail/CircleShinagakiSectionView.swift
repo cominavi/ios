@@ -68,7 +68,7 @@ final class CircleShinagakiSectionView: UIView {
         fatalError("init(coder:) is not supported")
     }
 
-    func update(posts: [CatalogShinagakiPost], itemLists: [String: ShinagakiItemList]) {
+    func update(posts: [CatalogShinagakiPost], itemLists: [String: ShinagakiItemList], plan: CircleItemPlan? = nil) {
         if posts != self.posts {
             self.posts = posts
             cards.arrangedSubviews.forEach { $0.removeFromSuperview() }
@@ -82,7 +82,7 @@ final class CircleShinagakiSectionView: UIView {
         }
         // A list can arrive after its card; the card then keeps its images.
         for case let card as ShinagakiPostCardView in cards.arrangedSubviews {
-            card.update(itemList: itemLists[card.post.id])
+            card.update(itemList: itemLists[card.post.id], plan: plan)
         }
     }
 }
@@ -173,7 +173,9 @@ private final class ShinagakiPostCardView: UICardView {
 
     /// Shows the items read from the images, or nothing. A list that changes
     /// above the visible part of the page does not move what is visible.
-    func update(itemList: ShinagakiItemList?) {
+    func update(itemList: ShinagakiItemList?, plan: CircleItemPlan?) {
+        // Keep the expansion state and gallery when only the plan changes.
+        defer { itemListView?.update(plan: plan) }
         guard let itemListIndex, itemList != self.itemList else { return }
         self.itemList = itemList
         let follower = column.arrangedSubviews[itemListIndex + (itemListView == nil ? 0 : 1)]

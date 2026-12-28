@@ -18,6 +18,7 @@ struct CircleDetailSectionsContent {
     var shinagaki: [CatalogShinagakiPost]
     /// The items read from the posts' pictures, by post.
     var itemLists: [String: ShinagakiItemList]
+    var itemPlan: CircleItemPlan?
     /// Shows a post's match confidence sheet.
     var onShowConfidence: (CatalogShinagakiPost) -> Void
     var about: CircleDetailAbout?
@@ -124,7 +125,7 @@ final class CircleDetailSectionsView: UIView {
             return view
         }) {
             shinagaki.onShowConfidence = content.onShowConfidence
-            shinagaki.update(posts: content.shinagaki, itemLists: content.itemLists)
+            shinagaki.update(posts: content.shinagaki, itemLists: content.itemLists, plan: content.itemPlan)
         }
         let about = section(\.about, shows: content.about != nil, make: CircleDetailAboutSection.init)
         if let text = content.about { about?.update(text) }
@@ -168,9 +169,19 @@ final class CircleDetailSectionsView: UIView {
     private func setUpSpacing(_ island: SwiftUIIsland) {
         // Islands start with no height.
         stack.setCustomSpacing(0, after: island.view)
+        var previousHeight: CGFloat = 0
         island.onHeightChange = { [weak self, weak island] height in
             guard let self, let island else { return }
-            stack.setCustomSpacing(height < 0.5 ? 0 : Spacing.sectionGap, after: island.view)
+            let spacing: CGFloat = height < 0.5 ? 0 : Spacing.sectionGap
+            stack.setCustomSpacing(spacing, after: island.view)
+            let delta = height + spacing - previousHeight
+            previousHeight = height + spacing
+            // Adding or undoing from an item list changes the plan section
+            // above it. Keep the same rows under the reader's finger.
+            guard let shinagaki, let scroll = enclosingScrollView, window != nil,
+                  shinagaki.convert(CGPoint.zero, to: scroll).y < scroll.contentOffset.y + scroll.adjustedContentInset.top
+            else { return }
+            scroll.contentOffset.y += delta
         }
     }
 
