@@ -3823,13 +3823,23 @@ final class SharedPlanStore {
         }
 
         guard actorUserID() == me else { throw SharedPlanError.profileRequired }
-        let source = try await document(for: planID).boardSource()
-        let board = SharedPlanBoard.make(source: source, members: membersByPlanID[planID] ?? [], me: me)
+        let document = try await document(for: planID)
+        let source = try await document.boardSource()
+        let retained = source.circles.contains { $0.key == key }
+            ? nil : try await document.retainedCircle(for: key)
+        // Include a removed circle for matching only. Reactivation brings
+        // its wants back, so it can itself satisfy the tap.
+        let lookup = retained.map {
+            SharedPlanBoardSource(
+                planID: source.planID, comiketNo: source.comiketNo, heads: source.heads,
+                circles: [$0], ledger: source.ledger, conflicts: source.conflicts
+            )
+        } ?? source
+        let board = SharedPlanBoard.make(source: lookup, members: membersByPlanID[planID] ?? [], me: me)
         let circle = board.circle(key.wcID)
-        if let reference = item.existing(in: circle, me: me) {
+        if retained == nil, let reference = item.existing(in: circle, me: me) {
             return .existing(reference)
         }
-        let retained = circle == nil ? try await document(for: planID).retainedCircle(for: key) : nil
         let writes = try item.writes(at: key, circle: circle, me: me, retained: retained)
         let (completed, failure) = try await performLockedBatch(writes.mutations, planID: planID, now: Date())
         return .added(outcome(for: writes, completed: completed, failure: failure))
