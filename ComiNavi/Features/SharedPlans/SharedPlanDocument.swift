@@ -1772,11 +1772,20 @@ actor SharedPlanAutomergeDocument {
         ).requiredNestedConflicts.count
     }
 
+    /// Removing a circle hides its contents. Undo of a reactivation needs
+    /// the retained values to distinguish them from subsequent edits.
+    func retainedCircle(for key: SharedPlanCircleKey) throws -> SharedPlanBoardSource.Circle? {
+        try validate(key)
+        guard let object = try circleObject(for: key), try presence(for: object) == .removed else { return nil }
+        return try boardCircles(pendingRemovalPaths: [], retainedKey: key).first
+    }
+
     private func boardCircles(
-        pendingRemovalPaths: Set<[String]>
+        pendingRemovalPaths: Set<[String]>, retainedKey: SharedPlanCircleKey? = nil
     ) throws -> [SharedPlanBoardSource.Circle] {
         var circles: [SharedPlanBoardSource.Circle] = []
-        for wcKey in document.keys(obj: circlesObject).sorted() {
+        let keys = retainedKey.map { [String($0.wcID)] } ?? document.keys(obj: circlesObject).sorted()
+        for wcKey in keys {
             let copies = try document.getAll(obj: circlesObject, key: wcKey).compactMap {
                 value -> ObjId? in
                 guard case let .Object(object, .Map) = value else { return nil }
@@ -1788,7 +1797,7 @@ actor SharedPlanAutomergeDocument {
             let presence = try presence(for: visible)
             let isAddedTwice = copies.count > 1
             let keptByDecision = pendingRemovalPaths.contains([Key.circles, wcKey, Key.presence])
-            if presence == .removed, !isAddedTwice, !keptByDecision { continue }
+            if presence == .removed, retainedKey == nil, !isAddedTwice, !keptByDecision { continue }
 
             var rootOperationIDs: [UUID] = []
             var wants: [SharedPlanBoardSource.Want] = []

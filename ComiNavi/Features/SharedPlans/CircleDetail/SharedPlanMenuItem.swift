@@ -32,18 +32,23 @@ struct SharedPlanMenuItem: Equatable {
         return "…"
     }
 
-    /// A price split has its own sheet. Prefer the matching split if I have
-    /// several, but never add a second want just because the price changed.
+    /// A known price split identifies a specific edition. Otherwise a
+    /// changed price on the menu alone does not make a second want.
     func existing(in circle: SharedPlanBoard.Circle?, me: String) -> SharedPlanItemReference? {
         guard let circle else { return nil }
-        let matches = circle.items.filter {
-            $0.key == key && $0.wants.contains { $0.requesterUserID == me }
+        let matches = circle.items.filter { $0.key == key }
+        let split = unitPrice.flatMap { price in matches.first { $0.splitPrice == price } }
+        func mine(_ item: SharedPlanBoard.Item) -> Bool {
+            item.wants.contains { $0.requesterUserID == me }
         }
-        guard let item = matches.first(where: { $0.splitPrice == unitPrice }) ?? matches.first else { return nil }
+        guard let item = split ?? matches.first(where: mine), mine(item) else { return nil }
         return SharedPlanItemReference(wcID: circle.key.wcID, hash: item.hash)
     }
 
-    func writes(at key: SharedPlanCircleKey, circle: SharedPlanBoard.Circle?, me: String) throws -> SharedPlanWritePlan {
+    func writes(
+        at key: SharedPlanCircleKey, circle: SharedPlanBoard.Circle?, me: String,
+        retained: SharedPlanBoardSource.Circle? = nil
+    ) throws -> SharedPlanWritePlan {
         guard circle?.isCombining != true, circle?.isRemovedPendingDecision != true else {
             throw SharedPlanWritePlanError.combining
         }
@@ -52,7 +57,7 @@ struct SharedPlanMenuItem: Equatable {
         )
         var plan = SharedPlanWritePlan(circle: key)
         if circle == nil {
-            plan.steps.append(.init(mutation: .setCirclePresence(key, .active), undo: .createdCircle))
+            plan.steps.append(.init(mutation: .setCirclePresence(key, .active), undo: .activatedCircle(previous: retained)))
         }
         plan.steps.append(.init(mutation: .createNeed(need, circle: key), undo: .createdNeed(needID: need.id)))
         return plan

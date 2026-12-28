@@ -71,8 +71,8 @@ final class SharedPlanMenuItemTests: XCTestCase {
         XCTAssertEqual(need, SharedPlanPurchaseNeed(
             id: need.id, requesterUserID: me, itemName: "Book", unitPrice: 500, wantedQuantity: 1
         ))
-        XCTAssertEqual(writes.undoRecord().entries, [.createdCircle, .createdNeed(needID: need.id)])
-        XCTAssertEqual(writes.undoRecord(committed: 1).entries, [.createdCircle])
+        XCTAssertEqual(writes.undoRecord().entries, [.activatedCircle(previous: nil), .createdNeed(needID: need.id)])
+        XCTAssertEqual(writes.undoRecord(committed: 1).entries, [.activatedCircle(previous: nil)])
     }
 
     func testCreateThenQuickAddAndRepeatedTapOpensTheMatchingItem() async throws {
@@ -115,6 +115,44 @@ final class SharedPlanMenuItemTests: XCTestCase {
         try await waitForBoard { book.existing(in: detail.menuCircle(in: plan.id), me: me) == nil }
         let circle = try XCTUnwrap(detail.menuCircle(in: plan.id))
         XCTAssertEqual(circle.items.map(\.name), ["Card"])
+    }
+
+    func testAnExistingSplitOnlyShowsMyWantAtThatPrice() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Book", price: 500, by: "mika")
+        try await plan.want("Book", price: 1000, by: "ren")
+        let board = try await plan.board(me: "mika")
+        let item = try XCTUnwrap(SharedPlanMenuItem(.init(name: "book", priceJPY: 1000)))
+        XCTAssertNil(item.existing(in: board.circles.first, me: "mika"))
+        XCTAssertNotNil(item.existing(in: board.circles.first, me: "ren"))
+    }
+
+    func testSystemUndoRestoresRemovalButKeepsLaterMemoEdits() async throws {
+        let detail = await detail()
+        let plan = try await detail.store.createPlan(name: "Market", comiketNo: key.comiketNo)
+        let first = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Book")))
+        let next = try XCTUnwrap(SharedPlanMenuItem(.init(name: "Card")))
+        await detail.quickAdd(first)?.value
+        try await detail.store.updateMemo("Original", circle: key, planID: plan.id)
+        try await detail.store.removeCircle(key, from: plan.id)
+        try await waitForBoard { detail.menuCircle(in: plan.id) == nil }
+
+        let manager = UndoManager()
+        detail.quickAddUndoManager = manager
+        await detail.quickAdd(next)?.value
+        try await waitForBoard { detail.menuCircle(in: plan.id)?.items.count == 2 }
+        XCTAssertTrue(manager.canUndo)
+        manager.undo()
+        try await waitForBoard { detail.menuCircle(in: plan.id) == nil }
+
+        await detail.quickAdd(next)?.value
+        let record = try XCTUnwrap(detail.quickAddActions?.undoOffer?.record)
+        try await detail.store.updateMemo("Later", circle: key, planID: plan.id)
+        let kept = try await detail.store.undo(record, planID: plan.id, me: me)
+        XCTAssertTrue(kept)
+        try await waitForBoard { detail.menuCircle(in: plan.id)?.items.count == 1 }
+        XCTAssertEqual(detail.menuCircle(in: plan.id)?.memo, "Later")
+        XCTAssertEqual(detail.menuCircle(in: plan.id)?.items.first?.name, first.name)
     }
 
     func testOtherPlanAndOtherMembersWants() async throws {

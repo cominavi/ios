@@ -35,6 +35,7 @@ final class SharedPlanCircleDetailModel {
     @ObservationIgnored private var actionCenters: [String: SharedPlanActionCenter] = [:]
     @ObservationIgnored private let directory = SharedPlanCatalogDirectory()
     @ObservationIgnored private var createdPlan: (id: String, item: SharedPlanMenuItem?)?
+    @ObservationIgnored weak var quickAddUndoManager: UndoManager?
     @ObservationIgnored private var lastQuickAdd: Task<Void, Never>?
     /// The regular action centers present inside their sections, which may
     /// be far above the item list. Quick adds present over the whole page.
@@ -179,6 +180,7 @@ final class SharedPlanCircleDetailModel {
         let actions = SharedPlanActionCenter(store: store, planID: planID) { [weak self] in
             self?.store.board(planID: planID, me: self?.me)
         }
+        actions.undoManager = quickAddUndoManager
         if let reason = model(planID).disabledReason {
             if let reference = item.existing(in: menuCircle(in: planID), me: me) {
                 sheet = .item(planID: planID, reference: reference)
@@ -421,16 +423,24 @@ extension View {
 }
 
 private struct SharedPlanCircleDetailPresenter: ViewModifier {
+    @Environment(\.undoManager) private var undoManager
     let model: SharedPlanCircleDetailModel?
 
     func body(content: Content) -> some View {
         if let model {
             @Bindable var model = model
             content
+                .onAppear { model.quickAddUndoManager = undoManager }
+                .onChange(of: undoManager) { _, manager in model.quickAddUndoManager = manager }
                 .overlay(alignment: .bottom) {
                     if let actions = model.quickAddActions {
                         SharedPlanUndoToast(offer: actions.undoOffer) {
-                            if let record = actions.undoOffer?.record { actions.undo(record) }
+                            if let record = actions.undoOffer?.record {
+                                // Each quick-add has its own center. Consuming
+                                // its toast also removes just this system Undo.
+                                actions.undoManager?.removeAllActions(withTarget: actions)
+                                actions.undo(record)
+                            }
                         } dismiss: {
                             actions.dismissUndo()
                         }

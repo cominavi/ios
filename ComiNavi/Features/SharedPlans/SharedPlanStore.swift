@@ -3829,7 +3829,8 @@ final class SharedPlanStore {
         if let reference = item.existing(in: circle, me: me) {
             return .existing(reference)
         }
-        let writes = try item.writes(at: key, circle: circle, me: me)
+        let retained = circle == nil ? try await document(for: planID).retainedCircle(for: key) : nil
+        let writes = try item.writes(at: key, circle: circle, me: me, retained: retained)
         let (completed, failure) = try await performLockedBatch(writes.mutations, planID: planID, now: Date())
         return .added(outcome(for: writes, completed: completed, failure: failure))
     }
