@@ -48,6 +48,28 @@ final class SharedPlanBoardUITests: XCTestCase {
     }
 
     @MainActor
+    func testChangingBuyerCommitsWithoutConfirmationAndOffersUndo() throws {
+        let app = launchSummerRun()
+        let row = app.buttons[standRow]
+        XCTAssertTrue(row.waitForExistence(timeout: 60))
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        let mine = app.buttons["Buying quantity for You"]
+        XCTAssertTrue(wait(for: mine, value: "1"))
+        let change = app.buttons["Change Buyer"]
+        XCTAssertTrue(change.waitForExistence(timeout: 5))
+        change.tap()
+        let ren = app.buttons["Ren"]
+        XCTAssertTrue(ren.waitForExistence(timeout: 5))
+        ren.tap()
+        let undo = app.buttons["shared-plan-undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(wait(for: mine, value: "0"))
+        undo.tap()
+        XCTAssertTrue(wait(for: mine, value: "1"))
+    }
+
+    @MainActor
     func testTickingWhatAFriendIsBuyingAsksOnceAndRecordsTheCount() throws {
         let app = launchSummerRun()
         XCTAssertTrue(app.buttons[standRow].waitForExistence(timeout: 60))

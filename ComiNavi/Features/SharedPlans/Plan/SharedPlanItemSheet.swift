@@ -154,6 +154,7 @@ struct SharedPlanItemSheet: View {
         // The summary sits right under the title, not a section gap below.
         .contentMargins(.top, 4, for: .scrollContent)
         .listSectionSpacing(.compact)
+        .contentMargins(.bottom, max(0, actions.toastHeight - toastClearance), for: .scrollContent)
         .modifier(SharedPlanHardBottomEdge())
         .modifier(SharedPlanBottomBar {
             // With nothing to show the bar is empty: the summary at the top
@@ -405,68 +406,36 @@ struct SharedPlanItemSheet: View {
         }
     }
 
-    @ViewBuilder
     private func buyingSection(
         item: SharedPlanBoard.Item,
         circle: SharedPlanBoard.Circle,
         board: SharedPlanBoard
     ) -> some View {
-        let me = board.me ?? ""
-        let needsBuyer = !item.wantsNeedingBuyer.isEmpty && !SharedPlanBoardRows.isSoldOut(item, in: circle)
-        let othersBuying = item.wants.contains { $0.buyers.contains { $0.userID != me && $0.unbought > 0 } }
-        let iAmBuying = item.wants.contains { ($0.buyer(me)?.unbought ?? 0) > 0 }
-        let candidates = board.members.values
-            .filter { $0.isActive && $0.userID != me }
-            .sorted { $0.colorIndex < $1.colorIndex }
-        // Put on Someone's List needs someone else in the plan; without a
-        // row the section would be a bare header (owner feedback 2026-12-18).
-        let canPutOnList = needsBuyer && !candidates.isEmpty
-        if canPutOnList || othersBuying || iAmBuying {
-            Section {
-                if canPutOnList {
-                    Menu {
-                        ForEach(candidates) { member in
-                            Button {
-                                actions.putOnList(item, in: circle, buyer: member.userID)
-                            } label: {
-                                Text("Put on \(member.displayName)'s List", tableName: "SharedPlans", comment: "Menu item: make this person the buyer")
-                            }
-                        }
-                    } label: {
-                        Label {
-                            Text("Put on Someone's List…", tableName: "SharedPlans", comment: "Item sheet: choose a buyer")
-                        } icon: {
-                            Image(systemName: "person.crop.circle.badge.plus")
-                        }
-                    }
-                    .disabled(!canEdit)
-                }
-                if othersBuying {
-                    Button {
-                        actions.buyInstead(item, in: circle)
-                    } label: {
-                        Label {
-                            Text("Buy It Instead…", tableName: "SharedPlans", comment: "Item sheet: take over someone's claim")
-                        } icon: {
-                            Image(systemName: "arrow.triangle.swap")
-                        }
-                    }
-                    .disabled(!canEdit)
-                }
-                if iAmBuying {
-                    Button {
-                        actions.stopBuying(item, in: circle)
-                    } label: {
-                        Label {
-                            Text("Stop Buying", tableName: "SharedPlans", comment: "Item sheet: give up your claim")
-                        } icon: {
-                            Image(systemName: "bag.badge.minus")
-                        }
-                    }
-                    .disabled(!canEdit)
-                }
-            } header: {
+        // Keep the rows in place while people tap + on several of them.
+        let members = board.members.values.filter(\.isActive).sorted {
+            ($0.userID == board.me ? 0 : 1, $0.colorIndex, $0.userID)
+                < ($1.userID == board.me ? 0 : 1, $1.colorIndex, $1.userID)
+        }
+        let quantities = item.buyerQuantities
+        return Section {
+            ForEach(members) { member in
+                SharedPlanBuyerRow(
+                    member: member,
+                    members: members,
+                    board: board,
+                    quantity: quantities[member.userID] ?? 0,
+                    wanted: item.wanted,
+                    canEdit: canEdit,
+                    edit: { actions.editBuyer(member.userID, $0, of: item, in: circle) },
+                    enterQuantity: { actions.enterBuyerQuantity(member.userID, of: item, in: circle) }
+                )
+            }
+        } header: {
+            HStack {
                 Text("Buying", tableName: "SharedPlans", comment: "Item sheet section")
+                Spacer()
+                Text(verbatim: "\(quantities.values.reduce(0, +)) / \(item.wanted)")
+                    .monospacedDigit()
             }
         }
     }
@@ -653,6 +622,123 @@ struct SharedPlanItemSheet: View {
         case .soldOut, .needsBuyer: .secondary
         case .buying: .primary
         }
+    }
+}
+
+private struct SharedPlanBuyerRow: View {
+    let member: SharedPlanBoard.Member
+    let members: [SharedPlanBoard.Member]
+    let board: SharedPlanBoard
+    let quantity: Int
+    let wanted: Int
+    let canEdit: Bool
+    let edit: (SharedPlanWritePlanner.BuyerEdit) -> Void
+    let enterQuantity: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var name: String { SharedPlanText.name(member.userID, in: board) }
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            HStack(spacing: 12) {
+                SharedPlanFace(member: member, size: 32)
+                if canEdit, quantity > 0, members.count > 1 {
+                    changeBuyer
+                } else {
+                    Text(verbatim: name)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if canEdit {
+                HStack(spacing: 8) {
+                    quantityMenu
+                    Stepper(value: Binding(
+                        get: { quantity },
+                        set: { edit(.adjust(by: $0 - quantity)) }
+                    ), in: 0 ... max(wanted, quantity)) {
+                        Text(verbatim: name)
+                    }
+                    .labelsHidden()
+                    .accessibilityValue(Text(verbatim: quantity.formatted()))
+                    .accessibilityIdentifier("shared-plan-buyer-stepper-\(member.userID)")
+                }
+                .fixedSize()
+            } else {
+                count
+            }
+        }
+    }
+
+    private var changeBuyer: some View {
+        Menu {
+            Section {
+                ForEach(members) { other in
+                    if other.userID != member.userID {
+                        Button {
+                            edit(.move(to: other.userID))
+                        } label: {
+                            Text(verbatim: SharedPlanText.name(other.userID, in: board))
+                        }
+                    }
+                }
+            } header: {
+                Text("Change Buyer", tableName: "SharedPlans", comment: "Move this person's copies to another member")
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: name)
+                Image(systemName: "arrow.left.arrow.right").font(.caption.weight(.semibold))
+            }
+            .frame(minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text("Change Buyer", tableName: "SharedPlans", comment: "Move this person's copies to another member"))
+        .accessibilityValue(Text(verbatim: name))
+        .accessibilityIdentifier("shared-plan-change-buyer-\(member.userID)")
+    }
+
+    private var count: some View {
+        Text(verbatim: "×\(quantity)")
+            .monospacedDigit()
+            .foregroundStyle(quantity > 0 ? Color.primary : Color.secondary)
+            .contentTransition(.numericText(value: Double(quantity)))
+    }
+
+    private var quantityMenu: some View {
+        Menu {
+            ForEach(0 ... min(10, wanted), id: \.self) { value in
+                Button {
+                    edit(.set(value))
+                } label: {
+                    Text(verbatim: value.formatted())
+                    if value == quantity { Image(systemName: "checkmark") }
+                }
+            }
+            if wanted > 10 {
+                Button {
+                    edit(.set(wanted))
+                } label: {
+                    Text("All \(wanted)", tableName: "SharedPlans", comment: "Every copy of the item")
+                }
+                Button(action: enterQuantity) {
+                    Text("Enter Quantity…", tableName: "SharedPlans", comment: "Enter a custom buying quantity")
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                count
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold))
+            }
+            .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text("Buying quantity for \(name)", tableName: "SharedPlans", comment: "Buyer quantity menu, including the member's name"))
+        .accessibilityValue(Text(verbatim: quantity.formatted()))
+        .accessibilityIdentifier("shared-plan-buyer-count-\(member.userID)")
     }
 }
 

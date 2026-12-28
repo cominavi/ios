@@ -298,16 +298,16 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(after.decisions.map(\.kind), [.allocation(buyerUserID: "ren")])
     }
 
-    // MARK: Stop Buying, Buy It Instead, quantity
+    // MARK: Release at a circle, quantity
 
-    func testStopBuyingKeepsWhatYouAlreadyBought() async throws {
+    func testCantGetHereKeepsWhatYouAlreadyBought() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("アクスタ", qty: 3, by: "aoi")
         try await plan.claim(aoi, buyer: "mika", 3, by: "mika")
         try await plan.bought(aoi, 1, by: "mika")
 
         var board = try await plan.board(me: "mika")
-        let writes = try Planner.stopBuying(board.circles[0].items[0], in: board.circles[0], me: "mika")
+        let writes = try Planner.cantGetHere(board.circles[0], me: "mika")
         XCTAssertEqual(writes.mutations, [
             .setBuyerAllocation(1, buyerUserID: "mika", needID: aoi, circle: circle),
         ])
@@ -317,14 +317,14 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertFalse(board.circles[0].items[0].lenses.contains(.toBuy))
     }
 
-    func testBuyItInsteadLeavesTheOtherBuyerWhatTheyBought() async throws {
+    func testAssigningRemainingCopiesLeavesTheOtherBuyerWhatTheyBought() async throws {
         let plan = try await BoardPlan()
         let aoi = try await plan.want("新刊", qty: 3, by: "aoi")
         try await plan.claim(aoi, buyer: "ren", 3, by: "ren")
         try await plan.bought(aoi, 1, by: "ren")
 
         let board = try await plan.board(me: "mika")
-        let writes = try Planner.buyInstead(board.circles[0].items[0], in: board.circles[0], me: "mika")
+        let writes = try edit("mika", .set(2), on: board)
         XCTAssertEqual(writes.mutations, [
             .setBuyerAllocation(1, buyerUserID: "ren", needID: aoi, circle: circle),
             .setBuyerAllocation(2, buyerUserID: "mika", needID: aoi, circle: circle),
