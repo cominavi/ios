@@ -223,13 +223,20 @@ final class SharedPlanActionCenterTests: XCTestCase {
         }
         let record = try XCTUnwrap(center.undoOffer?.record)
         center.undo(record)
-        try await waitUntil("all three counts to return") { current() == want }
+        // Undo writes a new assignment by the editor. Check the purchase
+        // and buyer that it restores, independently of that writer.
+        try await waitUntil("all three counts to return") {
+            current()?.wanted == want.wanted && current()?.bought == want.bought
+                && current()?.allocations == want.allocations
+        }
+        let restored = try XCTUnwrap(current())
+        XCTAssertEqual(restored.buyer(ScenarioCast.aoi.userID)?.boughtPart, 2)
 
-        center.removeWant(want, item: item, in: circle)
+        center.removeWant(restored, item: item, in: circle)
         XCTAssertNil(center.question)
         try await waitUntil("the want to leave the list") { current() == nil }
         center.undo(try XCTUnwrap(center.undoOffer?.record))
-        try await waitUntil("the want to return") { current() == want }
+        try await waitUntil("the want to return") { current() == restored }
         center.removeForEveryone(item, in: circle)
         XCTAssertNotNil(center.question?.message)
         await store.stopSync(planID: planID)
