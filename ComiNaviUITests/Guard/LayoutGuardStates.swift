@@ -72,7 +72,7 @@ enum LayoutGuardStates {
             note: "The item sheet expanded to show the active buyers and quantity controls"
         ),
         BaselineState(
-            "G10-circle-quick-add", .circleEnrichment,
+            "G10-circle-quick-add", .guardCases,
             .launch(BaselineCircleStates.circle("team", 9721, enrichment: true)),
             steps: [
                 .scrollUntilVisible(.id("shinagaki-plan-182000000000000001-3")),
