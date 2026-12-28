@@ -3048,9 +3048,10 @@ final class CominaviServiceClientTests: XCTestCase {
         let probe = SuspendedProfileLogoutProbe()
         let coordinator = ProfileLogoutCoordinator(
             revokeSession: { try await probe.revokeSession() },
+            isSignedInAgain: { false },
             clearLocalUserData: { await probe.clearLocalUserData() }
         )
-        let task = Task { try await coordinator.perform() }
+        let task = Task { _ = try await coordinator.perform() }
 
         await probe.waitUntilRevokeIsSuspended()
         let eventsAtFirstSuspension = await probe.events
@@ -3066,6 +3067,50 @@ final class CominaviServiceClientTests: XCTestCase {
         } catch is CancellationError {}
         let eventsAfterCancellation = await probe.events
         XCTAssertEqual(eventsAfterCancellation, ["revoke"])
+    }
+
+    /// The first logout request hangs, a second one ends the logout, and the
+    /// person signs in. The end of the first one must not clear their data.
+    @MainActor
+    func testASlowSignOutKeepsTheDataOfTheNextSignIn() async throws {
+        let store = try await storeWithPendingLogout()
+        let transport = HeldLogoutTransport(answer: refusedLogout)
+        let slow = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { request in try await transport.response(for: request) },
+            sessionStore: store
+        )
+        let clears = InvocationCounter()
+        let signedIn = InvocationCounter()
+        let coordinator = ProfileLogoutCoordinator(
+            revokeSession: { try await slow.revokeSession() },
+            isSignedInAgain: { await signedIn.count > 0 },
+            clearLocalUserData: { await clears.record() }
+        )
+        let signOut = Task { try await coordinator.perform() }
+        await transport.waitForRequests(1)
+        await signedIn.record()
+        await transport.answerNext()
+
+        let cleared = try await signOut.value
+
+        let clearCount = await clears.count
+        XCTAssertFalse(cleared)
+        XCTAssertEqual(clearCount, 0)
+    }
+
+    @MainActor
+    func testASignOutClearsTheLocalData() async throws {
+        let clears = InvocationCounter()
+        let cleared = try await ProfileLogoutCoordinator(
+            revokeSession: {},
+            isSignedInAgain: { false },
+            clearLocalUserData: { await clears.record() }
+        ).perform()
+
+        let clearCount = await clears.count
+        XCTAssertTrue(cleared)
+        XCTAssertEqual(clearCount, 1)
     }
 
     func testAuthenticationStorageReadFailureCannotStartCircleBridge() async throws {
