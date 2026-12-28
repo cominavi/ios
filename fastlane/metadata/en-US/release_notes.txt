@@ -1,3 +1,7 @@
+- Circle details: add parsed item list entries to a Shared Plan in one tap.
+- Shared Plans: pick directly from parsed item list entries in Add an Item, with offline prefetch for circles in your plan.
+- Shared Plans: freely assign or split buyers and quantities, and edit any member's wants, bought counts, item names, and prices without lockouts.
+- Explore: fixed the bottom row of the circle list overlapping the tab bar.
 - Account: fixed a crash on iOS 18 that could occur when tapping the Name field if your name contained characters such as kanji or emoji.
 - Sign in: fixed a rare crash when signing in with Circle.ms.
 - Storage & Shared Plans: fixed a rare crash when displaying the storage breakdown or plan members’ names.
