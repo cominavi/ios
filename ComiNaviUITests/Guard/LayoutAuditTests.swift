@@ -151,21 +151,27 @@ final class LayoutAuditTests: XCTestCase {
     }
 
     func testBottomTabsCanCoverRowsOnlyWhileScrolling() {
-        let tree = app([
-            AuditNode("ScrollView", frame: window, children: [
-                AuditNode("Button", "Last circle", frame: rect(0, 620, 400, 160)),
-            ]),
-            AuditNode("TabBar", frame: rect(0, 717, 400, 83), children: [
-                AuditNode("Button", "Map", frame: rect(25, 721, 96, 54)),
-                AuditNode("Button", "Explore", frame: rect(101, 721, 96, 54)),
-            ]),
-        ])
-        XCTAssertEqual(findings(tree), [])
-        let atTheEnd = LayoutAudit.findings(in: tree, context: AuditContext(
-            window: window, safeArea: safeArea, language: "en", strings: nil, scrolledToEnd: true
-        ))
-        XCTAssertEqual(atTheEnd.map(\.rule), [.overlap, .overlap])
-        XCTAssertTrue(atTheEnd.allSatisfy { $0.element.contains("Last circle") })
+        func list(endingAt bottom: CGFloat) -> AuditNode {
+            app([
+                AuditNode("ScrollView", frame: window, children: [
+                    AuditNode("Button", "Last circle", frame: rect(0, bottom - 160, 400, 160)),
+                ]),
+                AuditNode("TabBar", frame: rect(0, 717, 400, 83), children: [
+                    AuditNode("Button", "Map", frame: rect(25, 721, 96, 54)),
+                    AuditNode("Button", "Explore", frame: rect(101, 721, 96, 54)),
+                ]),
+            ])
+        }
+        let end = AuditContext(window: window, safeArea: safeArea, language: "en", strings: nil, scrolledToEnd: true)
+        XCTAssertEqual(findings(list(endingAt: 780)), [])
+        XCTAssertEqual(LayoutAudit.findings(in: list(endingAt: 717), context: end), [])
+        // The first row reaches only the bar's upper edge, the second
+        // shares 9 pt with its buttons and the third covers both buttons.
+        for bottom: CGFloat in [719, 730, 780] {
+            let found = LayoutAudit.findings(in: list(endingAt: bottom), context: end)
+            XCTAssertEqual(found.map(\.rule), [.overlap])
+            XCTAssertTrue(found.first?.element.contains("Last circle") == true)
+        }
     }
 
     func testTwoSiblingTextsThatOverlapAreAnOverlap() {
