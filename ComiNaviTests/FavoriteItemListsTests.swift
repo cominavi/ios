@@ -4,6 +4,28 @@ import XCTest
 
 @MainActor
 final class FavoriteItemListsTests: XCTestCase {
+    func testNewPlanCirclesRunDuringCooldownWithoutPostponingFavorites() throws {
+        var schedule = FavoriteItemLists.Schedule()
+        let start = Date(timeIntervalSince1970: 1000)
+        let first = try XCTUnwrap(schedule.next(planCircleIDs: [1], now: start))
+        XCTAssertTrue(first.includesFavorites)
+        schedule.completed(first, at: start)
+
+        let edit = start.addingTimeInterval(60)
+        XCTAssertNil(schedule.next(planCircleIDs: [1], now: edit))
+        let added = try XCTUnwrap(schedule.next(planCircleIDs: [1, 2], now: edit))
+        XCTAssertEqual(added.planCircleIDs, [2])
+        XCTAssertFalse(added.includesFavorites)
+        // A failed or offline attempt leaves the new circle eligible.
+        XCTAssertEqual(schedule.next(planCircleIDs: [1, 2], now: edit), added)
+        schedule.completed(added, at: edit)
+        XCTAssertNil(schedule.next(planCircleIDs: [1, 2], now: edit))
+        let due = start.addingTimeInterval(FavoriteItemLists.runInterval)
+        let next = try XCTUnwrap(schedule.next(planCircleIDs: [1, 2], now: due))
+        XCTAssertTrue(next.includesFavorites)
+        XCTAssertEqual(next.planCircleIDs, [1, 2])
+    }
+
     func testFavoritesAndActivePlansIncludeCombinedBoothsButNotOtherNeighbors() async throws {
         let url = try XCTUnwrap(CatalogResourceLocator.url(named: "demo-c104-main.sqlite"))
         var configuration = Configuration()
@@ -35,16 +57,17 @@ final class FavoriteItemListsTests: XCTestCase {
                 memo: "", modifiedAt: Date(), syncState: .synced
             )
         }
+        let planIDs = FavoriteItemLists.planCircleIDs(eventNumber: 104, planStore: store)
         let ids = await FavoriteItemLists.publicCircleIDs(
             eventNumber: 104,
             bookmarks: [bookmark(ScenarioSeed.noukouchi, .red), bookmark(ScenarioSeed.gloomySunday, .memoOnly)],
-            planStore: store, catalog: catalog
+            planCircleIDs: planIDs, catalog: catalog
         )
         XCTAssertEqual(ids, [
             ScenarioSeed.noukouchi, ScenarioSeed.smycke, ScenarioSeed.kakiNoTane, ScenarioSeed.kakiNoTaneSpaceB,
         ])
         let planOnly = await FavoriteItemLists.publicCircleIDs(
-            eventNumber: 104, bookmarks: [], planStore: store, catalog: catalog
+            eventNumber: 104, bookmarks: [], planCircleIDs: planIDs, catalog: catalog
         )
         XCTAssertEqual(planOnly, ids.subtracting([ScenarioSeed.noukouchi]))
     }

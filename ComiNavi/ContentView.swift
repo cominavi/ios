@@ -187,8 +187,8 @@ struct ContentView: View {
         .onChange(of: AppData.profileStore.isIdentityVerified) { _, verified in
             if verified { CirclemsAutoCopy.shared.copyIfDue() }
         }
-        .onChange(of: AppData.sharedPlanStore.isLoaded) { _, loaded in
-            if loaded { storeFavoriteItemLists() }
+        .onChange(of: itemListPlanCircleIDs) {
+            storeFavoriteItemLists()
         }
         .onChange(of: catalogLibrary.errorMessage) { _, message in
             guard let message, readyDataSource != nil else { return }
@@ -258,13 +258,20 @@ struct ContentView: View {
         Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }
     }
 
-    private func storeFavoriteItemLists() {
-        guard let readyDataSource else { return }
+    /// Observe the active circle keys so a teammate's edit can start a
+    /// prefetch even while the catalog stays open.
+    private var itemListPlanCircleIDs: Set<Int>? {
+        guard let readyDataSource else { return nil }
         let store = AppData.sharedPlanStore
         // On a cold launch the catalog can open before the plan cache.
         // Don't spend the run on favorites alone while it is still loading.
-        guard !AppData.profileStore.isIdentityVerified || store.isLoaded || store.issueMessage != nil else { return }
-        FavoriteItemLists.shared.storeIfDue(dataSource: readyDataSource, planStore: store)
+        guard !AppData.profileStore.isIdentityVerified || store.isLoaded || store.issueMessage != nil else { return nil }
+        return FavoriteItemLists.planCircleIDs(eventNumber: readyDataSource.comiket.number, planStore: store)
+    }
+
+    private func storeFavoriteItemLists() {
+        guard let readyDataSource, let itemListPlanCircleIDs else { return }
+        FavoriteItemLists.shared.storeIfDue(dataSource: readyDataSource, planCircleIDs: itemListPlanCircleIDs)
     }
 
     private var readyDataSource: CirclemsDataSource? {
