@@ -32,11 +32,13 @@ final class CircleMenuItemUITests: XCTestCase {
     }
 
     @MainActor
-    func testNewPlanNamesTheTappedItem() {
+    func testNewPlanNamesTheTappedItem() throws {
         let (app, button) = launch("signed-in")
+        let name = try XCTUnwrap(button.value as? String)
+        XCTAssertFalse(name.isEmpty)
         button.tap()
         XCTAssertTrue(app.textFields["shared-plan-new-plan-name"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Creating this plan also adds 畑のある暮らし."].exists)
+        XCTAssertTrue(app.staticTexts["Creating this plan also adds \(name)."].exists)
     }
 
     @MainActor
