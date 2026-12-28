@@ -362,8 +362,13 @@ enum LayoutAudit {
                     ))
                     continue
                 }
-                if a.node.type == "Button", b.node.type == "Button",
-                   min(overlap.width, overlap.height) < tapAreaSliver { continue }
+                if a.node.type == "Button", b.node.type == "Button" {
+                    if min(overlap.width, overlap.height) < tapAreaSliver { continue }
+                    // On compact phones adjacent system tabs share horizontal
+                    // hit area even when their icons and labels are clear.
+                    if a.types.contains("TabBar"), a.path.dropLast() == b.path.dropLast(),
+                       overlap.width < min(a.visible.width, b.visible.width) / 2 { continue }
+                }
                 if [a, b].allSatisfy({ $0.visible.width <= glyphSize && $0.visible.height <= glyphSize }) { continue }
                 if [a, b].contains(where: {
                     $0.node.type == "Image" && $0.node.frame.width >= pictureSize && $0.node.frame.height >= pictureSize
@@ -376,7 +381,11 @@ enum LayoutAudit {
                 // bottom can never come out (#110 PA2).
                 // Content mid-scroll under a bar (a navigation bar, the
                 // sheet's grabber), which the system places.
-                if a.scroller != b.scroller, a.inBar != b.inBar, (a.inBar ? b : a).scroller != nil { continue }
+                if a.scroller != b.scroller, a.inBar != b.inBar, (a.inBar ? b : a).scroller != nil {
+                    let bar = a.inBar ? a : b
+                    // At the end, check the bottom tabs like any fixed control.
+                    guard scrolledToEnd, bar.types.contains("TabBar"), bar.visible.minY > window.midY else { continue }
+                }
                 // The chrome must lie inside the scroll view that passes
                 // under it: a scrolling card that runs into chrome at its
                 // edge (the callout over the compass) collides.

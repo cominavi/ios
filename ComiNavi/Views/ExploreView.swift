@@ -276,7 +276,6 @@ struct ExploreView<EventDayHeader: View>: View {
             ) {
                 scrollingHeader(horizontalPadding: horizontalInset)
             }
-            .ignoresSafeArea(.container, edges: .bottom)
         }
     }
 

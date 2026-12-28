@@ -78,6 +78,8 @@ enum BaselineSweepStates {
 
     // MARK: Explore
 
+    private static let listLayout = BaselineSelector.localized(en: "List", ja: "リスト", zhHans: "列表", zhHant: "清單", ko: "리스트")
+
     static let exploreStates: [BaselineState] = [
         BaselineState(
             "E01-explore-gallery", .sweepExplore, .launch(explore()),
@@ -123,7 +125,7 @@ enum BaselineSweepStates {
         BaselineState(
             "E09-explore-list", .sweepExplore, .after("E08-explore-view-options"),
             steps: [
-                .tap(.localized(en: "List", ja: "リスト", zhHans: "列表", zhHant: "清單", ko: "리스트")),
+                .tap(listLayout),
                 .wait(.id("explore-list")),
             ],
             mask: .none, layoutSensitive: true
@@ -164,6 +166,20 @@ enum BaselineSweepStates {
             steps: [.tap(.id("explore-filter-close")), .waitGone(.id("explore-filter-sheet"))],
             mask: .none, layoutSensitive: true,
             note: "The gallery with a filter on"
+        ),
+        // The four saved circles fit within the swipe budget even at
+        // accessibility sizes. Remnants is last in catalog order.
+        BaselineState(
+            "E15-explore-list-end", .sweepExplore, .after("E14-explore-filtered"),
+            steps: [
+                .tap(.id("explore-view-options-button")),
+                .wait(.id("explore-filter-button")),
+                .tap(listLayout),
+                .wait(.id("explore-list")),
+                .scrollToEnd(in: .id("explore-list")),
+                .wait(.id("explore-list-circle-1457")),
+            ],
+            mask: .none, settle: scrolled, layoutSensitive: true
         ),
         BaselineState(
             "E16-explore-signed-out", .sweepExplore, .launch(explore("signed-out")),
