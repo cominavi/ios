@@ -25,40 +25,6 @@ enum LayoutGuardStates {
             steps: [.tap(.id("shared-plan-recovery-details")), .wait(.id("shared-plan-unsent"))],
             mask: .none, layoutSensitive: true
         ),
-        BaselineState(
-            "G-plan-remove-purchases", .sweepPlans, .after("P13-plan-circle-screen"),
-            steps: [
-                .tap(.id("shared-plan-circle-more")),
-                .tap(.id("shared-plan-circle-remove")),
-                .wait(.id("shared-plan-circle-confirm-removal")),
-            ],
-            mask: .none, layoutSensitive: true,
-            note: "Removing smycke includes the purchases Aoi recorded"
-        ),
-        BaselineState(
-            "G-plan-edit-item", .sweepPlans, .after("P08-plan-item-more-menu"),
-            steps: [.tap(.id("shared-plan-edit-item")), .wait(.id("shared-plan-edit-name"))],
-            mask: .none, layoutSensitive: true,
-            note: "Edit an item only Yuki wants"
-        ),
-        BaselineState(
-            "G-plan-shared-wants", .sweepPlans, .after("P01-plan-board"),
-            steps: [
-                .scrollUntilVisible(.id("item:19016572:7335cc61ed3a")),
-                .tap(.id("item:19016572:7335cc61ed3a")),
-                .wait(.id("shared-plan-item-more")),
-                // Drag the subtitle in the center. Pressing More opens its menu.
-                .dragSheetToTop(.text("smycke")),
-                .wait(.id("shared-plan-add-for-someone")),
-            ],
-            mask: .none, layoutSensitive: true,
-            note: "Three people want a set, including two purchased copies"
-        ),
-        BaselineState(
-            "G-plan-requester", .sweepPlans, .after("P14-plan-add-item-sheet"),
-            steps: [.tap(.id("shared-plan-requester")), .wait(.label("Ren"))],
-            mask: .none, layoutSensitive: true
-        ),
         // The C109 Toolbox. The demo catalog is C104, whose edition is long
         // over, so the baseline's Profile states show no notices, tickets or
         // reminders. These show them.
@@ -117,6 +83,40 @@ enum LayoutGuardStates {
             ],
             mask: .none, settle: BaselineCircleStates.scrolled, layoutSensitive: true,
             note: "The parsed list with one item already wanted and the other rows available to add"
+        ),
+        BaselineState(
+            "G11-plan-remove-purchases", .sweepPlans, .after("P13-plan-circle-screen"),
+            steps: [
+                .tap(.id("shared-plan-circle-more")),
+                .tap(.id("shared-plan-circle-remove")),
+                .wait(.id("shared-plan-circle-confirm-removal")),
+            ],
+            mask: .none, layoutSensitive: true,
+            note: "Removing smycke includes the purchases Aoi recorded"
+        ),
+        BaselineState(
+            "G12-plan-edit-item", .sweepPlans, .after("P08-plan-item-more-menu"),
+            steps: [.tap(.id("shared-plan-edit-item")), .wait(.id("shared-plan-edit-name"))],
+            mask: .none, layoutSensitive: true,
+            note: "Edit an item only Yuki wants"
+        ),
+        BaselineState(
+            "G13-plan-shared-wants", .sweepPlans, .after("P01-plan-board"),
+            steps: [
+                .scrollUntilVisible(.id("item:19016572:7335cc61ed3a")),
+                .tap(.id("item:19016572:7335cc61ed3a")),
+                .wait(.id("shared-plan-item-more")),
+                // Drag the subtitle in the center. Pressing More opens its menu.
+                .dragSheetToTop(.text("smycke")),
+                .wait(.id("shared-plan-add-for-someone")),
+            ],
+            mask: .none, layoutSensitive: true,
+            note: "Three people want a set, including two purchased copies"
+        ),
+        BaselineState(
+            "G14-plan-requester", .sweepPlans, .after("P14-plan-add-item-sheet"),
+            steps: [.tap(.id("shared-plan-requester")), .wait(.label("Ren"))],
+            mask: .none, layoutSensitive: true
         ),
         BaselineState(
             "G30-plan-from-item-list", .guardCases,
