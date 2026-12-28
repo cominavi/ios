@@ -27,6 +27,8 @@ struct SharedPlanAddItemSheet: View {
     @State private var quantity = 1
     @State private var price = ""
     @State private var isAdding = false
+    @State private var menuItems: [ShinagakiItemList.Item]?
+    @State private var showsAllItems = false
     @FocusState private var nameIsFocused: Bool
     @Environment(\.dismiss) private var dismiss
 
@@ -105,6 +107,7 @@ struct SharedPlanAddItemSheet: View {
     }
 
     private var form: some View {
+        ScrollViewReader { scroll in
             Form {
                 Section {
                     TextField(text: $name) {
@@ -114,22 +117,23 @@ struct SharedPlanAddItemSheet: View {
                     .submitLabel(.done)
                     .onSubmit(add)
                     .accessibilityIdentifier("shared-plan-add-item-name")
-                    SharedPlanFlowLayout(spacing: 8) {
-                        ForEach(Self.presets, id: \.term) { preset in
-                            Button {
-                                name = preset.term + " "
-                                nameIsFocused = true
+                    .id("name")
+                    if let menuItems, menuItems.isEmpty {
+                        presetButtons
+                    } else if menuItems != nil {
+                        LabeledContent {
+                            priceField
+                        } label: {
+                            Text("Price", tableName: "SharedPlans", comment: "Section header")
+                        }
+                        Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
+                            LabeledContent {
+                                quantityLabel
                             } label: {
-                                Text(verbatim: chipTitle(preset))
-                                    .font(.footnote.weight(.semibold))
+                                Text("How Many", tableName: "SharedPlans", comment: "Section header")
                             }
-                            .buttonStyle(.bordered)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.small)
-                            .tint(.primary)
                         }
                     }
-                    .padding(.vertical, 4)
                 } header: {
                     if prompt == .firstWant {
                         // The question names the circle, so it wraps here
@@ -154,27 +158,24 @@ struct SharedPlanAddItemSheet: View {
                         .accessibilityIdentifier("shared-plan-add-item-disabled-reason")
                     }
                 }
-                Section {
-                    Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
-                        Text(verbatim: quantity.formatted())
-                            .monospacedDigit()
-                            .contentTransition(.numericText(value: Double(quantity)))
-                    }
-                } header: {
-                    Text("How Many", tableName: "SharedPlans", comment: "Section header")
-                }
-                Section {
-                    HStack(spacing: 4) {
-                        Text(verbatim: "¥").foregroundStyle(.secondary)
-                        TextField(text: $price) {
-                            Text("Optional", tableName: "SharedPlans", comment: "Placeholder of the price field")
+                if let menuItems, menuItems.isEmpty {
+                    Section {
+                        Stepper(value: $quantity, in: 1 ... SharedPlanWritePlanner.maximumQuantity) {
+                            quantityLabel
                         }
-                        .keyboardType(SharedPlanDigitsKeyboard.current)
+                    } header: {
+                        Text("How Many", tableName: "SharedPlans", comment: "Section header")
                     }
-                } header: {
-                    Text("Price", tableName: "SharedPlans", comment: "Section header")
-                } footer: {
-                    Text("The price per item, if you know it. Used for who owes whom.", tableName: "SharedPlans", comment: "Footer of the price field")
+                    Section {
+                        priceField
+                    } header: {
+                        Text("Price", tableName: "SharedPlans", comment: "Section header")
+                    } footer: {
+                        Text("The price per item, if you know it. Used for who owes whom.", tableName: "SharedPlans", comment: "Footer of the price field")
+                    }
+                } else if let menuItems {
+                    menuSection(menuItems, scroll: scroll)
+                    Section { presetButtons }
                 }
                 Section {
                     ForEach(similar) { item in
@@ -189,15 +190,15 @@ struct SharedPlanAddItemSheet: View {
                                 }
                             }
                             Spacer(minLength: 8)
-                            if let circle, SharedPlanBoardRows.showsMeToo(item, in: circle, me: model.me) {
+                            if let circle, let me = model.me, SharedPlanBoardRows.showsMeToo(item, in: circle, me: me) {
                                 Button {
-                                    actions.meToo(item, in: circle)
-                                    dismiss()
+                                    join(item, in: circle, me: me)
                                 } label: {
                                     Text("Me Too Instead", tableName: "SharedPlans", comment: "Add an Item: add yourself to an existing item instead")
                                         .font(.subheadline.weight(.semibold))
                                 }
                                 .buttonStyle(.bordered)
+                                .disabled(isAdding || model.disabledReason != nil)
                                 .buttonBorderShape(.capsule)
                                 .controlSize(.small)
                                 .tint(.primary)
@@ -235,7 +236,101 @@ struct SharedPlanAddItemSheet: View {
                     .accessibilityIdentifier("shared-plan-add-item-confirm")
                 }
             }
-            .onAppear { nameIsFocused = true }
+        }
+        .task(id: model.openCatalog.map(ObjectIdentifier.init)) {
+            guard let catalog = model.openCatalog, let key = circleKey else {
+                menuItems = []
+                nameIsFocused = true
+                return
+            }
+            let generations = await catalog.storedFeedGenerations()
+            await loadMenu(for: key, in: catalog, opening: true)
+            guard let generations else { return }
+            for await _ in generations {
+                guard !Task.isCancelled else { return }
+                await loadMenu(for: key, in: catalog, opening: false)
+            }
+        }
+    }
+
+    private func loadMenu(for key: SharedPlanCircleKey, in catalog: CirclemsDataSource, opening: Bool) async {
+        let ids = await catalog.itemListPostIDs(for: key)
+        guard !Task.isCancelled else { return }
+        // Don't focus over an uncached menu either.
+        if opening && ids.isEmpty { nameIsFocused = true }
+        await SharedPlanItemMenu.load(eventNumber: key.comiketNo, postIDs: ids) { items in
+            menuItems = items
+        }
+    }
+
+    private func menuSection(_ menuItems: [ShinagakiItemList.Item], scroll: ScrollViewProxy) -> some View {
+        let board = model.board
+        let circle = board?.circle(wcID)
+        let canAdd = !isAdding && model.disabledReason == nil && board != nil && model.me != nil && circle?.isCombining != true
+        let previewCount = 5
+        return Section {
+            ForEach(menuItems.prefix(showsAllItems ? menuItems.count : previewCount), id: \.self) { item in
+                SharedPlanMenuRow(
+                    item: item,
+                    action: item.planAction(in: circle, me: model.me),
+                    canAdd: canAdd,
+                    customize: {
+                        name = item.planName
+                        price = item.priceJPY.map(String.init) ?? ""
+                        scroll.scrollTo("name", anchor: .top)
+                        nameIsFocused = true
+                    },
+                    add: { add(item) }
+                )
+            }
+            if menuItems.count > previewCount {
+                Button {
+                    showsAllItems.toggle()
+                } label: {
+                    if showsAllItems { Text("Show less") } else { Text("Show more") }
+                }
+            }
+        } header: {
+            Text("From Item List", tableName: "SharedPlans", comment: "Add an Item section with items read from the circle's pictures")
+        } footer: {
+            Text("Read automatically from the picture. It may contain mistakes or miss items. If in doubt, go by the picture.")
+        }
+    }
+
+    private var presetButtons: some View {
+        SharedPlanFlowLayout(spacing: 8) {
+            ForEach(Self.presets, id: \.term) { preset in
+                Button {
+                    name = preset.term + " "
+                    nameIsFocused = true
+                } label: {
+                    Text(verbatim: chipTitle(preset))
+                        .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                .tint(.primary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private var priceField: some View {
+        HStack(spacing: 4) {
+            Text(verbatim: "¥").foregroundStyle(.secondary)
+            TextField(text: $price) {
+                Text("Optional", tableName: "SharedPlans", comment: "Placeholder of the price field")
+            }
+            .keyboardType(SharedPlanDigitsKeyboard.current)
+            .accessibilityIdentifier("shared-plan-add-item-price")
+        }
+    }
+
+    private var quantityLabel: some View {
+        Text(verbatim: quantity.formatted())
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(quantity)))
     }
 
     private func chipTitle(_ preset: (term: String, meaning: String?)) -> String {
@@ -245,14 +340,47 @@ struct SharedPlanAddItemSheet: View {
         return meaning + SharedPlanText.separator + preset.term
     }
 
+    private func add(_ item: ShinagakiItemList.Item) {
+        guard !isAdding, model.disabledReason == nil, let me = model.me, let board = model.board else { return }
+        let circle = board.circle(wcID)
+        guard circle?.isCombining != true else { return }
+        switch item.planAction(in: circle, me: me) {
+        case .inPlan:
+            return
+        case .meToo(let match):
+            guard let circle else { return }
+            join(match, in: circle, me: me)
+        case .add:
+            add(name: item.planName, price: item.priceJPY, quantity: 1)
+        }
+    }
+
+    private func join(_ item: SharedPlanBoard.Item, in circle: SharedPlanBoard.Circle, me: String) {
+        guard !isAdding, model.disabledReason == nil else { return }
+        isAdding = true
+        Task {
+            let added = await actions.perform(
+                undo: String(localized: "Added \(item.name) for you", table: "SharedPlans", comment: "Undo toast after Me Too"),
+                feedback: .selection
+            ) {
+                try SharedPlanWritePlanner.meToo(item: item, in: circle, me: me)
+            }
+            if added { finish() } else { isAdding = false }
+        }
+    }
+
     private func add() {
-        guard !trimmedName.isEmpty, !isAdding, let me = model.me, let key = circleKey else { return }
+        add(name: trimmedName, price: unitPrice, quantity: quantity)
+    }
+
+    private func add(name: String, price: Int?, quantity: Int) {
+        guard !name.isEmpty, !isAdding, model.disabledReason == nil, let me = model.me, let key = circleKey else { return }
         isAdding = true
         let need = SharedPlanPurchaseNeed(
             id: UUID(),
             requesterUserID: me,
-            itemName: trimmedName,
-            unitPrice: unitPrice,
+            itemName: name,
+            unitPrice: price,
             wantedQuantity: quantity,
             buyerAllocations: [:],
             fulfilledQuantity: 0

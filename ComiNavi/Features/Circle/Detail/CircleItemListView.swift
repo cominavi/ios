@@ -157,8 +157,8 @@ private final class CircleItemRow: UIView {
         super.init(frame: .zero)
         let name = item.name ?? String(localized: "Set", comment: "Several items sold together; shown when the item list gives the set no name")
         let new = String(localized: "New", comment: "Mark after an item's name: first sold at this Comiket")
-        let price = Self.price(of: item)
-        let details = Self.details(of: item)
+        let price = ShinagakiItemText.price(of: item)
+        let details = ShinagakiItemText.details(of: item)
 
         let nameLabel = Self.label(font: .textStyle(.subheadline), color: .label)
         nameLabel.attributedText = Self.marked(name, with: item.isNew ? new : nil)
@@ -244,8 +244,11 @@ private final class CircleItemRow: UIView {
         }
         return attributes
     }
+}
 
-    private static func price(of item: ShinagakiItemList.Item) -> String? {
+/// Shared by Circle Detail and Add an Item.
+enum ShinagakiItemText {
+    static func price(of item: ShinagakiItemList.Item) -> String? {
         if item.isBonus {
             return String(localized: "Bonus", comment: "In the place of a price: the item comes with a purchase")
         }
@@ -256,7 +259,7 @@ private final class CircleItemRow: UIView {
         }
     }
 
-    private static func details(of item: ShinagakiItemList.Item) -> [String] {
+    static func details(of item: ShinagakiItemList.Item) -> [String] {
         var details: [String] = []
         if !item.contents.isEmpty {
             details.append(String(localized: "Includes: \(names(item.contents))", comment: "What a set contains; the argument is a list of item names"))
@@ -275,7 +278,7 @@ private final class CircleItemRow: UIView {
 
     /// Joined with a plus: the word that a list ends with in Chinese and
     /// Korean ("和", "및") would read as a part of a Japanese name.
-    private static func names(_ entries: [ShinagakiItemList.Entry]) -> String {
+    static func names(_ entries: [ShinagakiItemList.Entry]) -> String {
         entries
             .map { $0.quantity > 1 ? "\($0.name)\u{00A0}×\($0.quantity)" : $0.name }
             .joined(separator: " + ")

@@ -12,3 +12,24 @@ extension MapCatalog {
         return circles.values.filter { CatalogCirclePairing.isCombinedAB($0) }.flatMap { $0 }
     }
 }
+
+extension CirclemsDataSource {
+    /// Read the same local enrichment as Circle Detail. The prefetch lookup
+    /// waits for the feed download, which would delay the offline rows here.
+    func itemListPostIDs(for key: SharedPlanCircleKey) async -> [String] {
+        guard readiness == .ready, loadedComiketNumber == key.comiketNo else { return [] }
+        let pair = await mapCatalog.combinedBooths(publicCircleIDs: [key.wcID])
+        var ids = pair.map(\.id)
+        if ids.isEmpty, let circle = await getCircle(publicCircleID: key.wcID) {
+            ids = [circle.id]
+        }
+        var posts: [CatalogShinagakiPost] = []
+        for id in ids {
+            let details = await getCircleDetails(circleID: id)
+            posts += details.enrichment?.posts ?? []
+        }
+        var seen = Set<String>()
+        return posts.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
+            .compactMap { seen.insert($0.id).inserted ? $0.id : nil }
+    }
+}

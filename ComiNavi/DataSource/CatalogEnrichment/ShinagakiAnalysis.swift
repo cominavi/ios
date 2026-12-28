@@ -140,12 +140,12 @@ extension ShinagakiAnalysis.Offer.Content: Decodable {}
 ///   condition itself is a remark of the model. `soldSeparately` is not
 ///   read: false does not always mean that an item is only sold in a set.
 struct ShinagakiItemList: Equatable, Sendable {
-    struct Entry: Equatable, Sendable {
+    struct Entry: Hashable, Sendable {
         let name: String
         let quantity: Int
     }
 
-    struct Item: Equatable, Sendable {
+    struct Item: Hashable, Sendable {
         /// Nil for a set that the picture does not name.
         var name: String?
         var priceJPY: Int?
