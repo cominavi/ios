@@ -29,4 +29,60 @@ final class SignInErrorMessageTests: XCTestCase {
         }
         XCTAssertEqual(SignInViewModel.message(for: Refused()), "Circle.ms refused the sign-in.")
     }
+
+    func testSingleShotBrowserContinuationIgnoresDuplicateSuccessCallback() async throws {
+        let firstURL = try XCTUnwrap(URL(string: "cominavi://oauth/circlems/landing?step=1"))
+        let secondURL = try XCTUnwrap(URL(string: "cominavi://oauth/circlems/landing?step=2"))
+        var results: [Bool] = []
+
+        let resolved = try await withCheckedThrowingContinuation { continuation in
+            let gate = SingleShotBrowserContinuation(continuation)
+            results.append(gate.resume(responseURL: firstURL, error: nil))
+            results.append(gate.resume(responseURL: secondURL, error: nil))
+            results.append(gate.resume(responseURL: nil, error: URLError(.cancelled)))
+        }
+
+        XCTAssertEqual(resolved, firstURL)
+        XCTAssertEqual(results, [true, false, false])
+    }
+
+    func testSingleShotBrowserContinuationIgnoresLateURLAfterErrorCallback() async throws {
+        let landingURL = try XCTUnwrap(URL(string: "cominavi://oauth/circlems/landing"))
+        var results: [Bool] = []
+
+        do {
+            _ = try await withCheckedThrowingContinuation { continuation in
+                let gate = SingleShotBrowserContinuation(continuation)
+                results.append(gate.resume(responseURL: nil, error: URLError(.cancelled)))
+                results.append(gate.resume(responseURL: landingURL, error: nil))
+            }
+            XCTFail("Expected URLError.cancelled")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .cancelled)
+        }
+
+        XCTAssertEqual(results, [true, false])
+    }
+
+    func testSingleShotBrowserContinuationThrowsInvalidResponseWhenBothNil() async {
+        var results: [Bool] = []
+
+        do {
+            _ = try await withCheckedThrowingContinuation { continuation in
+                let gate = SingleShotBrowserContinuation(continuation)
+                results.append(gate.resume(responseURL: nil, error: nil))
+                results.append(gate.resume(responseURL: nil, error: URLError(.timedOut)))
+            }
+            XCTFail("Expected CominaviServiceError.invalidResponse")
+        } catch let error as CominaviServiceError {
+            guard case .invalidResponse = error else {
+                XCTFail("Expected invalidResponse, got \(error)")
+                return
+            }
+        } catch {
+            XCTFail("Unexpected error: \(error)")
+        }
+
+        XCTAssertEqual(results, [true, false])
+    }
 }

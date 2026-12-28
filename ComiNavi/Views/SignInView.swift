@@ -130,6 +130,7 @@ final class SignInViewModel: NSObject, ObservableObject,
     @Published var step: SignInStep?
     @Published var authenticationError: String?
     private var authenticationSession: ASWebAuthenticationSession?
+    private var authenticationSessionID: UUID?
     private var authenticationTask: Task<Void, Never>?
     /// Identifies the running attempt so a cancelled attempt that finishes late
     /// cannot reset the state of a newer one.
@@ -201,6 +202,7 @@ final class SignInViewModel: NSObject, ObservableObject,
         authenticationTask = nil
         authenticationSession?.cancel()
         authenticationSession = nil
+        authenticationSessionID = nil
         state = .anonymous
         step = nil
     }
@@ -674,25 +676,31 @@ final class SignInViewModel: NSObject, ObservableObject,
         prefersEphemeral: Bool
     ) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
+            let gate = SingleShotBrowserContinuation(continuation)
+            let sessionID = UUID()
             let session = ASWebAuthenticationSession(
                 url: url,
                 callback: .customScheme(callbackScheme)
             ) { [weak self] responseURL, error in
                 Task { @MainActor in
-                    self?.authenticationSession = nil
-                    if let error {
-                        continuation.resume(throwing: error)
-                    } else if let responseURL {
-                        continuation.resume(returning: responseURL)
-                    } else {
-                        continuation.resume(throwing: CominaviServiceError.invalidResponse)
+                    if self?.authenticationSessionID == sessionID {
+                        self?.authenticationSession = nil
+                        self?.authenticationSessionID = nil
                     }
+                    gate.resume(responseURL: responseURL, error: error)
                 }
             }
             session.presentationContextProvider = self
             session.prefersEphemeralWebBrowserSession = prefersEphemeral
             authenticationSession = session
-            session.start()
+            authenticationSessionID = sessionID
+            if !session.start() {
+                if authenticationSessionID == sessionID {
+                    authenticationSession = nil
+                    authenticationSessionID = nil
+                }
+                gate.resume(responseURL: nil, error: CominaviServiceError.invalidResponse)
+            }
         }
     }
 
@@ -712,6 +720,36 @@ final class SignInViewModel: NSObject, ObservableObject,
         let value = error as NSError
         return value.domain == ASAuthorizationError.errorDomain
             && value.code == ASAuthorizationError.canceled.rawValue
+    }
+}
+
+/// Ensures `SignInViewModel.openBrowser` resumes its continuation at most once
+/// even if `ASWebAuthenticationSession` invokes its completion handler multiple
+/// times or `start()` fails synchronously (Sentry COMINAVI-1K).
+final class SingleShotBrowserContinuation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<URL, Error>?
+
+    init(_ continuation: CheckedContinuation<URL, Error>) {
+        self.continuation = continuation
+    }
+
+    @discardableResult
+    func resume(responseURL: URL?, error: Error?) -> Bool {
+        let pending: CheckedContinuation<URL, Error>? = lock.withLock {
+            let current = continuation
+            continuation = nil
+            return current
+        }
+        guard let pending else { return false }
+        if let error {
+            pending.resume(throwing: error)
+        } else if let responseURL {
+            pending.resume(returning: responseURL)
+        } else {
+            pending.resume(throwing: CominaviServiceError.invalidResponse)
+        }
+        return true
     }
 }
 
