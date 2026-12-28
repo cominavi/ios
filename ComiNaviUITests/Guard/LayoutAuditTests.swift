@@ -192,6 +192,18 @@ final class LayoutAuditTests: XCTestCase {
         XCTAssertEqual(findings(tree), [])
     }
 
+    func testAdjacentSystemTabHitAreasAreWiderThanTheirLabels() {
+        func tabs(_ parent: String, secondX: CGFloat) -> AuditNode {
+            app([AuditNode(parent, frame: rect(20, 700, 360, 62), children: [
+                AuditNode("Button", "Map", frame: rect(25, 704, 101, 54)),
+                AuditNode("Button", "Explore", frame: rect(secondX, 704, 101, 54)),
+            ])])
+        }
+        XCTAssertEqual(findings(tabs("TabBar", secondX: 98)), [])
+        XCTAssertEqual(findings(tabs("TabBar", secondX: 60)).map(\.rule), [.overlap])
+        XCTAssertEqual(findings(tabs("Other", secondX: 98)).map(\.rule), [.overlap])
+    }
+
     func testScrollingContentUnderABarIsNotAnOverlap() {
         let tree = app([
             AuditNode("NavigationBar", frame: rect(0, 59, 400, 54), children: [
