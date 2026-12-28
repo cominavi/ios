@@ -3,6 +3,7 @@ import SwiftUI
 struct SharedPlanMenuRow: View {
     let item: ShinagakiItemList.Item
     let action: ShinagakiItemList.Item.PlanAction
+    let addingForTeammate: Bool
     let canAdd: Bool
     let customize: () -> Void
     let add: () -> Void
@@ -61,10 +62,10 @@ struct SharedPlanMenuRow: View {
 
     private var actionLabel: Text {
         switch action {
-        case .add:
-            Text("Add", tableName: "SharedPlans")
-        case .meToo:
+        case .meToo where !addingForTeammate:
             Text("Me Too", tableName: "SharedPlans")
+        case .add, .meToo:
+            Text("Add", tableName: "SharedPlans")
         case .inPlan:
             Text("In Plan", tableName: "SharedPlans")
         }

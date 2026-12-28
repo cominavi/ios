@@ -322,6 +322,14 @@ struct SharedPlanBoard: Equatable, Sendable {
 
     func member(_ userID: String) -> Member? { members[userID] }
 
+    /// The same stable order in the requester picker and the buyer controls.
+    var activeMembers: [Member] {
+        members.values.filter(\.isActive).sorted {
+            ($0.userID == me ? 0 : 1, $0.colorIndex, $0.userID)
+                < ($1.userID == me ? 0 : 1, $1.colorIndex, $1.userID)
+        }
+    }
+
     func isActiveMember(_ userID: String) -> Bool { members[userID]?.isActive == true }
 
     static func make(

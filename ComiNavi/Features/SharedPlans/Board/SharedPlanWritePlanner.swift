@@ -45,8 +45,8 @@ struct SharedPlanUndoRecord: Equatable, Sendable {
         case communication(key: String, previous: SharedPlanJSONValue?, written: SharedPlanJSONValue)
         /// Includes any contents retained by an earlier removal.
         case activatedCircle(previous: SharedPlanBoardSource.Circle?)
-        /// Undone by deleting the want if nobody bought or claimed it since.
-        case createdNeed(needID: UUID)
+        /// A teammate may change their new want before the editor taps Undo.
+        case createdNeed(SharedPlanPurchaseNeed)
         /// Undone by `need.create` on the same ID with no item details, which
         /// reactivates the want with its buyers and bought count.
         case removedNeed(SharedPlanPurchaseNeed)
@@ -66,19 +66,14 @@ struct SharedPlanUndoPlan: Equatable, Sendable {
 enum SharedPlanWritePlanError: Error, Equatable, Sendable {
     /// The circle is being combined; its verbs read "Combining…".
     case combining
-    /// The named buyer is not an active member.
+    /// The named buyer or requester is not an active member.
     case notAnActiveMember(String)
-    /// Wants with anything bought cannot be removed.
-    case alreadyBought
-    /// A quantity below what is already bought.
-    case belowBought(minimum: Int)
+    case needsDecision
     case disputedAllocation
     case invalidQuantity
     case invalidPrice
     /// The circle holds 60 fields; a new mark would not fit.
     case markBudgetFull
-    /// Only the wanter changes their own quantity, name and price.
-    case notYourWant
 }
 
 /// The writes of every verb in design §3.4, as pure functions of the board.
@@ -90,147 +85,135 @@ enum SharedPlanWritePlanner {
 
     // MARK: Wants
 
-    /// Me Too: a want of one, with the item's exact name and price.
-    static func meToo(
+    /// A first copy for a teammate or for yourself, at the shared listed price.
+    static func addWant(
+        for requester: String,
         item: SharedPlanBoard.Item,
         in circle: SharedPlanBoard.Circle,
-        me: String,
+        board: SharedPlanBoard,
         needID: UUID = UUID()
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
+        guard requester == board.me || board.isActiveMember(requester) else {
+            throw SharedPlanWritePlanError.notAnActiveMember(requester)
+        }
         var plan = SharedPlanWritePlan(circle: circle.key)
-        plan.append(
-            .createNeed(
-                SharedPlanPurchaseNeed(
-                    id: needID,
-                    requesterUserID: me,
-                    itemName: item.sourceName,
-                    unitPrice: item.listedPrice,
-                    wantedQuantity: 1
-                ),
-                circle: circle.key
-            ),
-            undo: .createdNeed(needID: needID)
+        let need = SharedPlanPurchaseNeed(
+            id: needID, requesterUserID: requester, itemName: item.sourceName,
+            unitPrice: item.listedPrice, wantedQuantity: 1
         )
+        plan.append(.createNeed(need, circle: circle.key), undo: .createdNeed(need))
         return plan
     }
 
-    /// Change my quantity to `quantity`. Below what is claimed, the buyers'
-    /// allocations come down newest claim first, never below what each
-    /// has bought.
+    /// Release unbought claims first, newest first. Only trim purchased
+    /// copies when the new total no longer has room for them.
     static func changeQuantity(
         of want: SharedPlanBoard.Want,
         to quantity: Int,
-        in circle: SharedPlanBoard.Circle,
-        me: String
+        in circle: SharedPlanBoard.Circle
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
-        guard want.requesterUserID == me else { throw SharedPlanWritePlanError.notYourWant }
         guard (1...maximumQuantity).contains(quantity) else {
             throw SharedPlanWritePlanError.invalidQuantity
         }
-        guard quantity >= want.bought else {
-            throw SharedPlanWritePlanError.belowBought(minimum: want.bought)
-        }
         var plan = SharedPlanWritePlan(circle: circle.key)
         guard quantity != want.wanted else { return plan }
+        guard !want.hasOpenDecision else { throw SharedPlanWritePlanError.needsDecision }
+        if want.bought > quantity { appendFulfilled(&plan, want: want, to: quantity) }
+        var excess = max(0, want.claimed - quantity)
+        var boughtToRelease = max(0, min(want.claimed, want.bought) - quantity)
+        for buyer in want.buyers.reversed() where excess > 0 {
+            let purchased = min(buyer.boughtPart, boughtToRelease)
+            let release = purchased + min(buyer.unbought, excess - boughtToRelease)
+            boughtToRelease -= purchased
+            excess -= release
+            appendAllocation(
+                &plan, want: want, buyer: buyer.userID,
+                from: buyer.allocation, to: buyer.allocation - release
+            )
+        }
         plan.append(
             .setWantedQuantity(quantity, needID: want.needID, circle: circle.key),
             undo: .wantedQuantity(needID: want.needID, previous: want.wanted, written: quantity)
         )
-        var excess = want.claimed - quantity
-        for buyer in want.buyers.reversed() where excess > 0 {
-            let lowered = max(buyer.boughtPart, buyer.allocation - excess)
-            guard lowered < buyer.allocation else { continue }
-            excess -= buyer.allocation - lowered
-            appendAllocation(&plan, want: want, buyer: buyer.userID, from: buyer.allocation, to: lowered)
-        }
         return plan
     }
 
-    /// Remove My Want. Clears the item's marks when it was the last want.
-    static func removeMyWant(
+    static func removeWant(
         _ want: SharedPlanBoard.Want,
         item: SharedPlanBoard.Item,
-        in circle: SharedPlanBoard.Circle,
-        me: String
+        in circle: SharedPlanBoard.Circle
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
-        guard want.requesterUserID == me else { throw SharedPlanWritePlanError.notYourWant }
-        guard want.bought == 0 else { throw SharedPlanWritePlanError.alreadyBought }
+        guard !want.hasOpenDecision else { throw SharedPlanWritePlanError.needsDecision }
         var plan = SharedPlanWritePlan(circle: circle.key)
         appendRemoval(&plan, want: want, circle: circle)
         if item.wants.count == 1 { appendClearMarks(&plan, item: item, circle: circle) }
         return plan
     }
 
-    /// Remove for Everyone: every want of the item, then its marks.
     static func removeForEveryone(
         _ item: SharedPlanBoard.Item,
         in circle: SharedPlanBoard.Circle
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
-        guard item.wants.allSatisfy({ $0.bought == 0 }) else {
-            throw SharedPlanWritePlanError.alreadyBought
-        }
+        guard !item.wants.contains(where: \.hasOpenDecision) else { throw SharedPlanWritePlanError.needsDecision }
         var plan = SharedPlanWritePlan(circle: circle.key)
         for want in item.wants { appendRemoval(&plan, want: want, circle: circle) }
         appendClearMarks(&plan, item: item, circle: circle)
         return plan
     }
 
-    /// Edit Name and Price of your own want: delete it and create the same
-    /// need ID with the new details; the server keeps its buyers and bought
-    /// count. When it was the item's only want and it becomes an item of
-    /// its own, its marks move to the new hash.
+    /// Each reactivation keeps its ID, requester, buyers and purchases.
+    /// The store commits every pair and the matching mark changes together.
     static func editNameAndPrice(
-        of want: SharedPlanBoard.Want,
-        item: SharedPlanBoard.Item,
+        of item: SharedPlanBoard.Item,
         in circle: SharedPlanBoard.Circle,
         name: String,
-        price: Int?,
-        me: String
+        price: Int?
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
-        guard want.requesterUserID == me else { throw SharedPlanWritePlanError.notYourWant }
+        guard !item.wants.contains(where: \.hasOpenDecision) else { throw SharedPlanWritePlanError.needsDecision }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw SharedPlanWritePlanError.invalidQuantity }
         if let price, !(0...maximumPrice).contains(price) {
             throw SharedPlanWritePlanError.invalidPrice
         }
         var plan = SharedPlanWritePlan(circle: circle.key)
-        guard trimmed != want.itemName || price != want.unitPrice else { return plan }
-        let previous = need(of: want)
-        plan.append(.deleteNeed(want.needID, circle: circle.key), undo: .removedNeed(previous))
-        var edited = previous
-        edited.itemName = trimmed
-        edited.unitPrice = price
-        plan.append(
-            .createNeed(edited, circle: circle.key),
-            undo: .editedNeed(previous: previous, writtenName: trimmed, writtenPrice: price)
-        )
-
-        let newKey = SharedPlanItemKey.key(for: trimmed)
-        let joinsAnother = circle.items.contains { other in
-            other.hash != item.hash && other.key == newKey
+        for want in item.wants where trimmed != want.itemName || price != want.unitPrice {
+            let previous = need(of: want)
+            appendRemoval(&plan, want: want, circle: circle)
+            var edited = previous
+            edited.itemName = trimmed
+            edited.unitPrice = price
+            plan.append(
+                .createNeed(edited, circle: circle.key),
+                undo: .editedNeed(previous: previous, writtenName: trimmed, writtenPrice: price)
+            )
         }
-        guard item.wants.count == 1, !joinsAnother else { return plan }
-        let newHash = SharedPlanItemKey.hash(key: newKey, splitPrice: nil)
-        guard newHash != item.hash else { return plan }
+        guard !plan.isEmpty else { return plan }
+        let hashes = circle.itemHashes(afterEditing: item, name: trimmed, price: price)
         var fields = circle.communicationFieldCount
-        for (old, new) in [
-            (item.soldOutKey, "so1.\(newHash)"),
-            (item.pricePaidKey, "pp.\(newHash)"),
-        ] {
-            guard let value = circle.communication[old], value != .null else { continue }
-            if circle.communication[new] == nil {
-                guard fields < SharedPlanBoard.markFieldBudget else {
-                    throw SharedPlanWritePlanError.markBudgetFull
+        var copied: Set<String> = []
+        for source in circle.items {
+            guard let hash = hashes[source.hash], hash != source.hash else { continue }
+            for prefix in ["so1.", "pp."] {
+                let old = prefix + source.hash
+                let new = prefix + hash
+                guard let value = circle.communication[old], value != .null else { continue }
+                // When two items join, keep a mark already on the destination.
+                if (circle.communication[new] ?? .null) == .null, copied.insert(new).inserted {
+                    if circle.communication[new] == nil {
+                        guard fields < SharedPlanBoard.markFieldBudget else {
+                            throw SharedPlanWritePlanError.markBudgetFull
+                        }
+                        fields += 1
+                    }
+                    appendCommunication(&plan, circle: circle, key: new, value: value)
                 }
-                fields += 1
+                appendCommunication(&plan, circle: circle, key: old, value: .null)
             }
-            appendCommunication(&plan, circle: circle, key: new, value: value)
-            appendCommunication(&plan, circle: circle, key: old, value: .null)
         }
         return plan
     }
@@ -657,7 +640,8 @@ enum SharedPlanWritePlanner {
         in circle: SharedPlanBoard.Circle
     ) throws -> SharedPlanWritePlan {
         try requireEditable(circle)
-        guard (0...maximumQuantity).contains(quantity) else {
+        guard !want.hasOpenDecision else { throw SharedPlanWritePlanError.needsDecision }
+        guard (0...want.wanted).contains(quantity) else {
             throw SharedPlanWritePlanError.invalidQuantity
         }
         var plan = SharedPlanWritePlan(circle: circle.key)
@@ -850,9 +834,10 @@ enum SharedPlanWritePlanner {
                 }
                 result.mutations.append(.setCirclePresence(key, .removed))
 
-            case let .createdNeed(needID):
+            case let .createdNeed(created):
+                let needID = created.id
                 guard let want = wants[needID] else { continue }
-                guard disputed[needID] == nil, want.bought == 0, want.claimed == 0 else {
+                guard disputed[needID] == nil, need(of: want) == created else {
                     result.keptLaterChanges = true
                     continue
                 }

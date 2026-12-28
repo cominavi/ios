@@ -71,7 +71,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         XCTAssertEqual(need, SharedPlanPurchaseNeed(
             id: need.id, requesterUserID: me, itemName: "Book", unitPrice: 500, wantedQuantity: 1
         ))
-        XCTAssertEqual(writes.undoRecord().entries, [.activatedCircle(previous: nil), .createdNeed(needID: need.id)])
+        XCTAssertEqual(writes.undoRecord().entries, [.activatedCircle(previous: nil), .createdNeed(need)])
         XCTAssertEqual(writes.undoRecord(committed: 1).entries, [.activatedCircle(previous: nil)])
     }
 

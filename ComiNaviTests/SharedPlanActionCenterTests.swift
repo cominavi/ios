@@ -191,6 +191,50 @@ final class SharedPlanActionCenterTests: XCTestCase {
         await store.stopSync(planID: planID)
     }
 
+    func testClampingAndRemovingBoughtWantOfferUndoWithoutQuestions() async throws {
+        let server = ScenarioSharedPlanServer(scenario: .summerRun, restLatency: .zero)
+        let me = ScenarioCast.mika.userID
+        let store = SharedPlanStore(
+            persistence: InMemorySharedPlanPersistence(), remote: server,
+            syncRequestAuthorizer: server, syncConnector: server, actorUserID: { me }
+        )
+        let planID = ScenarioSeed.summerRun.id
+        await store.refresh()
+        await store.startSync(planID: planID)
+        try await waitUntil("Summer Run to synchronize") {
+            if case .synchronized(let enabled, _) = store.syncStatuses[planID] { return enabled }
+            return false
+        }
+        try await store.refreshAllAllocationMembers(planID: planID)
+        await store.loadBoard(planID: planID)
+        let board = { store.board(planID: planID, me: me) }
+        let center = SharedPlanActionCenter(store: store, planID: planID, board: board)
+        let circle = try XCTUnwrap(board()?.circle(ScenarioSeed.smycke))
+        let item = try XCTUnwrap(circle.items.first { $0.bought == 2 })
+        let want = try XCTUnwrap(item.wants.first { $0.bought == 2 })
+        func current() -> SharedPlanBoard.Want? {
+            board()?.item(wcID: circle.key.wcID, hash: item.hash)?.wants.first { $0.id == want.id }
+        }
+
+        center.adjust(.wanted, by: -1, for: want, item: item, in: circle)
+        XCTAssertNil(center.question)
+        try await waitUntil("the smaller want and its purchase") {
+            current()?.wanted == 1 && current()?.bought == 1 && current()?.claimed == 1
+        }
+        let record = try XCTUnwrap(center.undoOffer?.record)
+        center.undo(record)
+        try await waitUntil("all three counts to return") { current() == want }
+
+        center.removeWant(want, item: item, in: circle)
+        XCTAssertNil(center.question)
+        try await waitUntil("the want to leave the list") { current() == nil }
+        center.undo(try XCTUnwrap(center.undoOffer?.record))
+        try await waitUntil("the want to return") { current() == want }
+        center.removeForEveryone(item, in: circle)
+        XCTAssertNotNil(center.question?.message)
+        await store.stopSync(planID: planID)
+    }
+
     func testDigitsKeyboardAvoidsNumberPadPopoverOnIPad() {
         XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .phone), .numberPad)
         XCTAssertEqual(SharedPlanDigitsKeyboard.keyboardType(for: .pad), .numbersAndPunctuation)

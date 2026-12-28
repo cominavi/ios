@@ -402,22 +402,123 @@ final class SharedPlanWritePlannerTests: XCTestCase {
 
         let board = try await plan.board(me: "aoi")
         let want = board.circles[0].items[0].wants[0]
-        let writes = try Planner.changeQuantity(of: want, to: 1, in: board.circles[0], me: "aoi")
+        let writes = try Planner.changeQuantity(of: want, to: 1, in: board.circles[0])
         XCTAssertEqual(writes.mutations, [
-            .setWantedQuantity(1, needID: aoi, circle: circle),
             .setBuyerAllocation(1, buyerUserID: "hina", needID: aoi, circle: circle),
             .setBuyerAllocation(0, buyerUserID: "ren", needID: aoi, circle: circle),
+            .setWantedQuantity(1, needID: aoi, circle: circle),
         ])
-        XCTAssertThrowsError(try Planner.changeQuantity(of: want, to: 2, in: board.circles[0], me: "ren")) {
-            XCTAssertEqual($0 as? SharedPlanWritePlanError, .notYourWant)
-        }
-        // Hina bought one, so one is the minimum.
-        try await plan.bought(aoi, 2, by: "hina")
-        let after = try await plan.board(me: "aoi").circles[0]
-        XCTAssertThrowsError(try Planner.changeQuantity(
-            of: after.items[0].wants[0], to: 1, in: after, me: "aoi"
-        )) {
-            XCTAssertEqual($0 as? SharedPlanWritePlanError, .belowBought(minimum: 2))
+    }
+
+    func testLoweringAnotherMembersWantClampsPurchasesAndClaimsWithUndo() async throws {
+        let plan = try await BoardPlan()
+        let id = try await plan.want("Set", qty: 4, by: "aoi")
+        try await plan.claim(id, buyer: "ren", 1, by: "ren")
+        try await plan.claim(id, buyer: "hina", 3, by: "hina")
+        try await plan.bought(id, 1, by: "ren")
+        try await plan.bought(id, 3, by: "hina")
+        let before = try await plan.board(me: "mika").circles[0]
+        let writes = try Planner.changeQuantity(of: before.items[0].wants[0], to: 1, in: before)
+        try await plan.apply(writes.mutations, by: "mika")
+        let board = try await plan.board(me: "mika")
+        let changed = board.circles[0].items[0]
+        XCTAssertEqual(changed.wanted, 1)
+        XCTAssertEqual(changed.bought, 1)
+        XCTAssertEqual(changed.buyerQuantities, ["ren": 1])
+        let undo = Planner.undo(writes.undoRecord(), board: board)
+        XCTAssertFalse(undo.keptLaterChanges)
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(restored.wanted, 4)
+        XCTAssertEqual(restored.bought, 3)
+        XCTAssertEqual(restored.buyerQuantities, ["ren": 1, "hina": 3])
+    }
+
+    func testTeammateCanAddForAnotherMemberAndCorrectBoughtWithinWanted() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Set", price: 500, by: "ren")
+        let board = try await plan.board(me: "mika")
+        let group = board.circles[0]
+        XCTAssertThrowsError(try Planner.addWant(for: "outside", item: group.items[0], in: group, board: board))
+        let writes = try Planner.addWant(for: "aoi", item: group.items[0], in: group, board: board)
+        try await plan.apply(writes.mutations, by: "mika")
+        let shared = try await plan.onlyItem(me: "mika")
+        let want = try XCTUnwrap(shared.wants.first { $0.requesterUserID == "aoi" })
+        XCTAssertEqual(want.unitPrice, 500)
+        XCTAssertThrowsError(try Planner.correctBoughtCount(of: want, to: 2, in: group))
+        let bought = try Planner.correctBoughtCount(of: want, to: 1, in: group)
+        try await plan.apply(bought.mutations, by: "mika")
+        let updated = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(updated.bought, 1)
+        let reset = try Planner.correctBoughtCount(of: updated.wants[1], to: 0, in: group)
+        try await plan.apply(reset.mutations, by: "mika")
+        let result = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(result.bought, 0)
+    }
+
+    func testUndoAddForSomeoneKeepsTheirLaterQuantityChange() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Set", by: "ren")
+        let board = try await plan.board(me: "mika")
+        let group = board.circles[0]
+        let id = UUID()
+        let add = try Planner.addWant(for: "aoi", item: group.items[0], in: group, board: board, needID: id)
+        try await plan.apply(add.mutations, by: "mika")
+        try await plan.apply([.setWantedQuantity(2, needID: id, circle: circle)], by: "aoi")
+        let undo = Planner.undo(add.undoRecord(), board: try await plan.board(me: "mika"))
+        XCTAssertTrue(undo.mutations.isEmpty)
+        XCTAssertTrue(undo.keptLaterChanges)
+    }
+
+    func testEditorWithoutAWantRenamesEveryWantMovesBothMarksAndUndoes() async throws {
+        let plan = try await BoardPlan()
+        let first = try await plan.want("Set", by: "ren")
+        let second = try await plan.want("SET", price: 500, by: "hina")
+        try await plan.claim(first, buyer: "aoi", 1, by: "aoi")
+        try await plan.bought(first, 1, by: "aoi")
+        let original = try await plan.onlyItem(me: "mika")
+        try await plan.mark(original.soldOutKey, .boolean(true), by: "ren")
+        try await plan.mark(original.pricePaidKey, .integer(450), by: "ren")
+        let group = try await plan.board(me: "mika").circles[0]
+        let writes = try Planner.editNameAndPrice(of: group.items[0], in: group, name: " Book ", price: 600)
+        try await plan.apply(writes.mutations, by: "mika")
+        let board = try await plan.board(me: "mika")
+        let updated = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(updated.wants.map(\.needID), [first, second])
+        XCTAssertEqual(updated.wants.map(\.itemName), ["Book", "Book"])
+        XCTAssertEqual(updated.wants.map(\.unitPrice), [600, 600])
+        XCTAssertEqual(updated.bought, 1)
+        XCTAssertEqual(updated.buyerQuantities, ["aoi": 1])
+        XCTAssertNotNil(updated.soldOut)
+        XCTAssertEqual(updated.pricePaid?.yen, 450)
+        XCTAssertEqual(board.circles[0].communication[original.soldOutKey], .null)
+        XCTAssertEqual(board.circles[0].communication[original.pricePaidKey], .null)
+        try await plan.apply(Planner.undo(writes.undoRecord(), board: board).mutations, by: "mika")
+        let restored = try await plan.onlyItem(me: "mika")
+        XCTAssertEqual(restored.wants, original.wants)
+        XCTAssertNotNil(restored.soldOut)
+        XCTAssertEqual(restored.pricePaid?.yen, 450)
+    }
+
+    func testRemovingBoughtWantsIndividuallyOrTogetherRetainsPurchasesForUndo() async throws {
+        let plan = try await BoardPlan()
+        let id = try await plan.want("Set", by: "ren")
+        try await plan.want("Set", by: "hina")
+        try await plan.claim(id, buyer: "aoi", 1, by: "aoi")
+        try await plan.bought(id, 1, by: "aoi")
+        let group = try await plan.board(me: "mika").circles[0]
+        let item = group.items[0]
+        for removal in [
+            try Planner.removeWant(item.wants[0], item: item, in: group),
+            try Planner.removeForEveryone(item, in: group),
+        ] {
+            try await plan.apply(removal.mutations, by: "mika")
+            let board = try await plan.board(me: "mika")
+            XCTAssertEqual(board.circles[0].items.flatMap(\.wants).count, 2 - removal.mutations.count)
+            let undo = Planner.undo(removal.undoRecord(), board: board)
+            try await plan.apply(undo.mutations, by: "mika")
+            let restored = try await plan.onlyItem(me: "mika")
+            XCTAssertEqual(restored.wants, item.wants)
         }
     }
 
@@ -489,7 +590,7 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         let before = board.decisions.map(\.kind)
         XCTAssertEqual(before.count, 1)
         let writes = try Planner.changeQuantity(
-            of: board.circles[0].items[0].wants[0], to: 2, in: board.circles[0], me: "aoi"
+            of: board.circles[0].items[0].wants[0], to: 2, in: board.circles[0]
         )
         try await plan.apply(writes.mutations, by: "aoi")
         board = try await plan.board(me: "aoi")
@@ -647,7 +748,7 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         try await plan.claim(aoi, buyer: "ren", 1, by: "ren")
         var board = try await plan.board(me: "aoi")
         let item = board.circles[0].items[0]
-        let removal = try Planner.removeMyWant(item.wants[0], item: item, in: board.circles[0], me: "aoi")
+        let removal = try Planner.removeWant(item.wants[0], item: item, in: board.circles[0])
         try await plan.apply(removal.mutations, by: "aoi")
         board = try await plan.board(me: "aoi")
         XCTAssertTrue(board.circles[0].items.isEmpty)
@@ -669,7 +770,7 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         try await plan.claim(id, buyer: "ren", 1, by: "ren")
         let board = try await plan.board(me: "aoi")
         let item = board.circles[0].items[0]
-        let removal = try Planner.removeMyWant(item.wants[0], item: item, in: board.circles[0], me: "aoi")
+        let removal = try Planner.removeWant(item.wants[0], item: item, in: board.circles[0])
         try await plan.apply(removal.mutations, by: "aoi")
         let rebuilt = try await plan.fork()
         let undo = Planner.undo(removal.undoRecord(), board: try await plan.board(me: "aoi"))
@@ -732,8 +833,7 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         item = board.circles[0].items[0]
 
         let writes = try Planner.editNameAndPrice(
-            of: item.wants[0], item: item, in: board.circles[0],
-            name: "新刊セット", price: 800, me: "aoi"
+            of: item, in: board.circles[0], name: "新刊セット", price: 800
         )
         let newHash = SharedPlanItemKey.hash(key: "新刊セット", splitPrice: nil)
         XCTAssertEqual(writes.mutations.count, 4)
