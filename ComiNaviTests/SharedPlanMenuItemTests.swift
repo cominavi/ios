@@ -47,7 +47,7 @@ final class SharedPlanMenuItemTests: XCTestCase {
         let set = try XCTUnwrap(SharedPlanMenuItem(.init(contents: [
             .init(name: "Book", quantity: 1), .init(name: "Stand", quantity: 2),
         ])))
-        XCTAssertEqual(set.name, "Book + Stand ×2")
+        XCTAssertEqual(set.name, "Book + Stand\u{00A0}×2")
         XCTAssertEqual(SharedPlanMenuItem(.init(name: " "))?.name, String(localized: "Set"))
     }
 
