@@ -542,9 +542,9 @@ final class SharedPlanActionCenter {
     }
 
     @discardableResult
-    private func send(undo message: String, _ commit: () async throws -> SharedPlanStore.BatchOutcome) async -> Bool {
+    func send(undo message: String, _ commit: () async throws -> SharedPlanStore.BatchOutcome?) async -> Bool {
         do {
-            let outcome = try await commit()
+            guard let outcome = try await commit() else { return false }
             if let record = outcome.undo {
                 offerUndo(message, record)
             }
