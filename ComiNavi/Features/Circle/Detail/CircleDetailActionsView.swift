@@ -182,7 +182,7 @@ final class CircleDetailActionsView: UIView {
             guard let self, let model else { return }
             confirmRemoval(model, plan: plan)
         }
-        if model.hasBoughtItems(in: plan.id) || model.model(plan.id).disabledReason != nil {
+        if model.model(plan.id).disabledReason != nil {
             remove.attributes.insert(.disabled)
         }
         return UIMenu(children: [
@@ -195,9 +195,7 @@ final class CircleDetailActionsView: UIView {
     private func confirmRemoval(_ model: SharedPlanCircleDetailModel, plan: SharedPlan) {
         let alert = UIAlertController(
             title: String(localized: LocalizedStringResource("Remove \(model.circleName) from \(plan.name)?", table: "SharedPlans", comment: "Confirmation title; the arguments are a person or a circle, and the plan name")),
-            message: model.hasItems(in: plan.id)
-                ? String(localized: LocalizedStringResource("Its items leave the list for everyone.", table: "SharedPlans", comment: "Confirmation message when removing a circle that has items"))
-                : nil,
+            message: model.removalMessage(in: plan.id),
             preferredStyle: .actionSheet
         )
         alert.addAction(UIAlertAction(

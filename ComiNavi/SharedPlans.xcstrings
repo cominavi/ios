@@ -9732,6 +9732,41 @@
         }
       }
     },
+    "Its items and recorded purchases leave the list for everyone." : {
+      "comment" : "Confirmation when removing a circle with purchases",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its items and recorded purchases leave the list for everyone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このサークルの欲しい物と購入記録が全員のリストから消えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 서클의 물건과 구매 기록이 모두의 목록에서 사라져요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个社团的物品和购买记录都会从所有人的清单中移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個社團的物品和購買紀錄都會從所有人的清單中移除"
+          }
+        }
+      }
+    },
     "Its items leave the list for everyone." : {
       "comment" : "Confirmation message when removing a circle that has items",
       "localizations" : {

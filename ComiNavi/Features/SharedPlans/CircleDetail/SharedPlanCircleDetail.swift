@@ -226,13 +226,8 @@ final class SharedPlanCircleDetailModel {
         }
     }
 
-    /// Something here is bought, so removing the circle would lose it.
-    func hasBoughtItems(in planID: String) -> Bool {
-        model(planID).board?.circle(key.wcID)?.items.contains { $0.bought > 0 } ?? false
-    }
-
-    func hasItems(in planID: String) -> Bool {
-        !(model(planID).board?.circle(key.wcID)?.items.isEmpty ?? true)
+    func removalMessage(in planID: String) -> String? {
+        model(planID).board?.circle(key.wcID)?.removalMessage
     }
 
     func remove(from plan: SharedPlan) {
@@ -291,7 +286,7 @@ struct SharedPlanCircleDetailPlanControl: View {
                         Image(systemName: "minus.circle")
                     }
                 }
-                .disabled(model.hasBoughtItems(in: plan.id) || model.model(plan.id).disabledReason != nil)
+                .disabled(model.model(plan.id).disabledReason != nil)
             } label: {
                 LucideLabel(resource: LocalizedStringResource("In Plan", table: "SharedPlans", comment: "Add to Plan and circle detail: this circle is already in the plan"), icon: "checkmark.circle")
             }
@@ -302,7 +297,7 @@ struct SharedPlanCircleDetailPlanControl: View {
             .sharedPlanRemoveCircleConfirmation(
                 plan: $model.removal,
                 circleName: model.circleName,
-                hasItems: { model.hasItems(in: $0.id) },
+                message: model.removalMessage(in: plan.id),
                 remove: model.remove
             )
         } else {
@@ -498,12 +493,22 @@ private struct SharedPlanCircleDetailAddItem: View {
     }
 }
 
+extension SharedPlanBoard.Circle {
+    var removalMessage: String? {
+        guard !items.isEmpty else { return nil }
+        if items.contains(where: { $0.bought > 0 }) {
+            return String(localized: "Its items and recorded purchases leave the list for everyone.", table: "SharedPlans", comment: "Confirmation when removing a circle with purchases")
+        }
+        return String(localized: "Its items leave the list for everyone.", table: "SharedPlans", comment: "Confirmation message when removing a circle that has items")
+    }
+}
+
 extension View {
     /// "Remove QP:flapper from Summer run?" for a circle (§5.4, §5.10).
     func sharedPlanRemoveCircleConfirmation(
         plan: Binding<SharedPlan?>,
         circleName: String,
-        hasItems: @escaping (SharedPlan) -> Bool,
+        message: String?,
         remove: @escaping (SharedPlan) -> Void
     ) -> some View {
         confirmationDialog(
@@ -520,10 +525,8 @@ extension View {
             } label: {
                 Text("Remove from Plan", tableName: "SharedPlans", comment: "Confirmation button")
             }
-        } message: { target in
-            if hasItems(target) {
-                Text("Its items leave the list for everyone.", tableName: "SharedPlans", comment: "Confirmation message when removing a circle that has items")
-            }
+        } message: { _ in
+            if let message { Text(verbatim: message) }
         }
     }
 }

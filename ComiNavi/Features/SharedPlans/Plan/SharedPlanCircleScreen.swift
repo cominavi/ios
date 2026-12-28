@@ -82,7 +82,7 @@ struct SharedPlanCircleScreen: View {
         .sharedPlanRemoveCircleConfirmation(
             plan: $removal,
             circleName: model.circleName(wcID),
-            hasItems: { _ in !(circle?.items.isEmpty ?? true) },
+            message: circle?.removalMessage,
             remove: removeCircle
         )
         .onAppear(perform: prepareNotes)
@@ -394,8 +394,7 @@ struct SharedPlanCircleScreen: View {
                 Image(systemName: "minus.circle")
             }
         }
-        // Removing the circle would lose what was bought here.
-        .disabled(!canEdit || circle.items.contains { $0.bought > 0 })
+        .disabled(!canEdit)
     }
 
     private func removeCircle(from plan: SharedPlan) {
