@@ -167,11 +167,16 @@ struct StorageScreen: View {
                 Text(model.totalBytes.formatted(.byteCount(style: .file, spellsOutZero: false)))
                     .font(.title3.bold())
                     .monospacedDigit()
-                StorageBar(parts: segments.map { ($0.bytes, $0.color) })
+                let currentSegments = segments
+                StorageBar(parts: currentSegments.map { ($0.bytes, $0.color) })
                     .frame(height: 10)
                 // Each word has its segment's colour beside it, as in the
                 // iPhone Storage page, so no part is told apart by colour alone.
-                StorageLegend(items: segments.map { ($0.label, $0.color) })
+                StorageLegend(
+                    catalogs: (currentSegments[0].label, currentSegments[0].color),
+                    images: (currentSegments[1].label, currentSegments[1].color),
+                    other: (currentSegments[2].label, currentSegments[2].color)
+                )
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
@@ -331,10 +336,15 @@ private struct StorageBar: View {
 /// The Storage bar's key: a dot in each segment's colour before its words,
 /// on one line when they fit and one per line when they don't.
 private struct StorageLegend: View {
-    let items: [(String, Color)]
+    let catalogs: (String, Color)
+    let images: (String, Color)
+    let other: (String, Color)
     @ScaledMetric(relativeTo: .footnote) private var dotSize: CGFloat = 8
 
     var body: some View {
+        // Avoid ForEach inside ViewThatFits: SwiftUI can evaluate
+        // ForEachState.item off the main actor during layout, tripping
+        // Swift 6's @MainActor assertion (COMINAVI-17).
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Spacing.medium) {
                 entries
@@ -345,17 +355,22 @@ private struct StorageLegend: View {
         }
     }
 
+    @ViewBuilder
     private var entries: some View {
-        ForEach(items.indices, id: \.self) { index in
-            HStack(spacing: Spacing.xSmall) {
-                Circle()
-                    .fill(items[index].1)
-                    .frame(width: dotSize, height: dotSize)
-                    .accessibilityHidden(true)
-                Text(items[index].0)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
+        entry(catalogs)
+        entry(images)
+        entry(other)
+    }
+
+    private func entry(_ item: (String, Color)) -> some View {
+        HStack(spacing: Spacing.xSmall) {
+            Circle()
+                .fill(item.1)
+                .frame(width: dotSize, height: dotSize)
+                .accessibilityHidden(true)
+            Text(item.0)
+                .lineLimit(1)
+                .fixedSize()
         }
     }
 }
