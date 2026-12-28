@@ -193,6 +193,35 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertEqual(restored.buyerQuantities, ["ren": 2, "hina": 1, "mika": 1])
     }
 
+    func testMoveKeepsTheRequesterEvenWithAnOlderUnclaimedWant() async throws {
+        let plan = try await BoardPlan()
+        try await plan.want("Book", by: "aoi")
+        let second = try await plan.want("Book", by: "yuki")
+        try await plan.claim(second, buyer: "ren", 1, by: "ren")
+        let board = try await plan.board(me: "sora")
+        let writes = try edit("ren", .move(to: "hina"), on: board)
+        XCTAssertEqual(writes.mutations, [
+            .setBuyerAllocation(0, buyerUserID: "ren", needID: second, circle: circle),
+            .setBuyerAllocation(1, buyerUserID: "hina", needID: second, circle: circle),
+        ])
+    }
+
+    func testMovingOverlappingClaimsRespectsThePerWantRegisterLimit() async throws {
+        let plan = try await BoardPlan()
+        let limit = Planner.maximumQuantity
+        let first = try await plan.want("Book", qty: limit, by: "aoi")
+        let second = try await plan.want("Book", qty: 1, by: "yuki")
+        try await plan.claim(first, buyer: "ren", 1, by: "ren")
+        try await plan.claim(first, buyer: "hina", limit, by: "hina")
+        try await plan.claim(second, buyer: "mika", 1, by: "mika")
+        let board = try await plan.board(me: "sora")
+        let writes = try edit("ren", .move(to: "hina"), on: board)
+        try await plan.apply(writes.mutations, by: "sora")
+        let item = try await plan.onlyItem(me: "sora")
+        XCTAssertEqual(item.buyerQuantities, ["hina": limit + 1, "mika": 1])
+        XCTAssertTrue(item.hasOpenDecision)
+    }
+
     func testUnassigningAnotherBuyerClearsOverClaimEvenWhenSoldOut() async throws {
         let plan = try await BoardPlan()
         let id = try await plan.want("Book", by: "aoi")
@@ -231,7 +260,14 @@ final class SharedPlanWritePlannerTests: XCTestCase {
                 XCTAssertEqual(writes, try edit(buyer, .set(1), on: board))
                 try await plan.apply(writes.mutations, by: "yuki")
             }
-            let item = try await plan.onlyItem(me: "yuki")
+            let board = try await plan.board(me: "yuki")
+            let item = board.circles[0].items[0]
+            if requesters.count == 1 {
+                XCTAssertEqual(
+                    SharedPlanText.wantLine(item.wants[0], in: board),
+                    SharedPlanText.status(item.status, in: board)
+                )
+            }
             XCTAssertEqual(item.buyerQuantities, ["ren": 1, "hina": 1, "mika": 1])
             XCTAssertTrue(item.wants.allSatisfy { $0.claimed == $0.wanted })
             XCTAssertFalse(item.hasOpenDecision)
@@ -293,9 +329,15 @@ final class SharedPlanWritePlannerTests: XCTestCase {
         XCTAssertThrowsError(try edit("ren", .move(to: "kai"), on: board))
         XCTAssertThrowsError(try edit("hina", .set(4), on: board))
         XCTAssertTrue(try edit("hina", .set(0), on: board).isEmpty)
-        try await plan.apply(edit("hina", .set(1), on: board).mutations, by: "mika")
+        let writes = try edit("hina", .set(1), on: board)
+        try await plan.apply(writes.mutations, by: "mika")
         let after = try await plan.board(me: "mika")
         XCTAssertEqual(after.decisions.map(\.kind), [.allocation(buyerUserID: "ren")])
+        let undo = Planner.undo(writes.undoRecord(), board: after)
+        XCTAssertEqual(undo.mutations, [.setBuyerAllocation(0, buyerUserID: "hina", needID: id, circle: circle)])
+        try await plan.apply(undo.mutations, by: "mika")
+        let restored = try await plan.board(me: "mika")
+        XCTAssertEqual(restored.decisions, board.decisions)
     }
 
     // MARK: Release at a circle, quantity

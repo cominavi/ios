@@ -320,33 +320,12 @@ enum SharedPlanWritePlanner {
             }
         }
 
-        // Keep bought copies on their original wants, then other existing
-        // claims, oldest first. Repack any overflow into free wants once
-        // the totals fit, even if a particular want was over-claimed.
-        var room = item.wants.map { excess > 0 ? max($0.wanted, $0.claimed) : $0.wanted }
-        var allocations = item.wants.map { _ in [String: Int]() }
-        func place(_ amount: Int, for id: String, at index: Int) {
-            let count = min(amount, room[index], totals[id] ?? 0)
-            guard count > 0 else { return }
-            room[index] -= count
-            totals[id, default: 0] -= count
-            allocations[index][id, default: 0] += count
-        }
-        for bought in [true, false] {
-            for (index, want) in item.wants.enumerated() {
-                for part in want.buyers {
-                    place(bought ? part.boughtPart : part.unbought, for: part.userID, at: index)
-                }
-            }
-        }
         var ids = item.buyerUserIDs
         if !ids.contains(target) { ids.append(target) }
-        for id in ids where (totals[id] ?? 0) > 0 {
-            for index in item.wants.indices where room[index] > 0 {
-                place(room[index], for: id, at: index)
-            }
-        }
-
+        let allocations = distribute(
+            totals, among: item.wants, buyers: ids, overClaimed: excess > 0,
+            moving: buyer == target ? nil : (buyer, target)
+        )
         var plan = SharedPlanWritePlan(circle: circle.key)
         for (index, want) in item.wants.enumerated() {
             for id in ids {
@@ -362,6 +341,57 @@ enum SharedPlanWritePlanner {
             }
         }
         return plan
+    }
+
+    /// Keep bought copies on their original wants, then other existing
+    /// claims, oldest first. Repack overflow into free wants once the totals
+    /// fit, even if a particular want was over-claimed.
+    private static func distribute(
+        _ totals: [String: Int],
+        among wants: [SharedPlanBoard.Want],
+        buyers: [String],
+        overClaimed: Bool,
+        moving: (from: String, to: String)?
+    ) -> [[String: Int]] {
+        var remaining = totals
+        var room = wants.map { overClaimed ? max($0.wanted, $0.claimed) : $0.wanted }
+        var allocations = wants.map { _ in [String: Int]() }
+        func place(_ amount: Int, for id: String, at index: Int) {
+            let limit = maximumQuantity - (allocations[index][id] ?? 0)
+            let count = min(amount, limit, room[index], remaining[id] ?? 0)
+            guard count > 0 else { return }
+            room[index] -= count
+            remaining[id, default: 0] -= count
+            allocations[index][id, default: 0] += count
+        }
+        for bought in [true, false] {
+            for (index, want) in wants.enumerated() {
+                for part in want.buyers {
+                    place(bought ? part.boughtPart : part.unbought, for: part.userID, at: index)
+                }
+            }
+        }
+        // A transfer follows the source's wants, even if an older want
+        // has no buyer. Otherwise the wrong requester would be covered.
+        if let moving {
+            for (index, want) in wants.enumerated() {
+                place(want.buyer(moving.from)?.allocation ?? 0, for: moving.to, at: index)
+            }
+        }
+        for id in buyers where (remaining[id] ?? 0) > 0 {
+            for index in wants.indices where room[index] > 0 {
+                place(room[index], for: id, at: index)
+            }
+        }
+        // Two overlapping shares can exceed the per-register limit on
+        // transfer. Keep the excess visible on another want in that case.
+        if overClaimed, let moving, (remaining[moving.to] ?? 0) > 0 {
+            for index in wants.indices {
+                room[index] = max(0, wants[index].wanted - (allocations[index][moving.to] ?? 0))
+                place(room[index], for: moving.to, at: index)
+            }
+        }
+        return allocations
     }
 
     /// I Can't Get My Items Here: release your unbought copies in one batch.
@@ -736,24 +766,29 @@ enum SharedPlanWritePlanner {
         guard let circle, !circle.isCombining, !circle.isRemovedPendingDecision,
               !conflicts.contains(where: { $0.path.count <= 3 })
         else { return SharedPlanUndoPlan(mutations: [], keptLaterChanges: !record.entries.isEmpty) }
-        let disputed = Set(conflicts.compactMap { conflict -> UUID? in
+        var disputed: [UUID: [[String]]] = [:]
+        for conflict in conflicts {
             let path = conflict.path
-            guard path.count >= 4, path[2] == "needs" else { return nil }
-            return UUID(uuidString: path[3])
-        })
+            guard path.count >= 4, path[2] == "needs", let id = UUID(uuidString: path[3]) else { continue }
+            disputed[id, default: []].append(Array(path.dropFirst(4)))
+        }
         var handledNeeds: Set<UUID> = []
 
         for entry in record.entries.reversed() {
             switch entry {
             case let .wantedQuantity(needID, previous, written):
-                guard !disputed.contains(needID), let want = wants[needID], want.wanted == written else {
+                guard disputed[needID] == nil, let want = wants[needID], want.wanted == written else {
                     result.keptLaterChanges = true
                     continue
                 }
                 result.mutations.append(.setWantedQuantity(previous, needID: needID, circle: key))
 
             case let .allocation(needID, buyer, previous, written):
-                guard !disputed.contains(needID), let want = wants[needID],
+                // Another buyer's register is independent of this one.
+                let blocked = disputed[needID]?.contains { field in
+                    field.count != 2 || field[0] != "buyerAllocations" || field[1] == buyer
+                } ?? false
+                guard !blocked, let want = wants[needID],
                       (want.allocations[buyer] ?? 0) == written
                 else {
                     result.keptLaterChanges = true
@@ -768,7 +803,7 @@ enum SharedPlanWritePlanner {
                 )
 
             case let .fulfilled(needID, previous, written):
-                guard !disputed.contains(needID), let want = wants[needID] else {
+                guard disputed[needID] == nil, let want = wants[needID] else {
                     result.keptLaterChanges = true
                     continue
                 }
@@ -790,7 +825,7 @@ enum SharedPlanWritePlanner {
 
             case let .createdNeed(needID):
                 guard let want = wants[needID] else { continue }
-                guard !disputed.contains(needID), want.bought == 0, want.claimed == 0 else {
+                guard disputed[needID] == nil, want.bought == 0, want.claimed == 0 else {
                     result.keptLaterChanges = true
                     continue
                 }
@@ -798,7 +833,7 @@ enum SharedPlanWritePlanner {
 
             case let .editedNeed(previous, writtenName, writtenPrice):
                 handledNeeds.insert(previous.id)
-                guard !disputed.contains(previous.id), let want = wants[previous.id],
+                guard disputed[previous.id] == nil, let want = wants[previous.id],
                       want.itemName == writtenName,
                       want.unitPrice == writtenPrice
                 else {
@@ -813,7 +848,7 @@ enum SharedPlanWritePlanner {
 
             case let .removedNeed(previous):
                 guard !handledNeeds.contains(previous.id) else { continue }
-                guard !disputed.contains(previous.id), wants[previous.id] == nil,
+                guard disputed[previous.id] == nil, wants[previous.id] == nil,
                       board.me == previous.requesterUserID || board.isActiveMember(previous.requesterUserID)
                 else {
                     result.keptLaterChanges = true
