@@ -1,5 +1,7 @@
 What changed
 
+• Explore: faster day switching and filter updates on large catalogs without brief UI freezes.
+• Map: smoother startup when opening the map before using GPS location.
 • Search: find circles in Explore and Map using booth addresses with hall numbers (such as East 4 ア-12b), @handles, or wave-dash titles.
 • Map: automatically reloads the surrounding street map once your connection returns after opening the map offline.
 • Find Circles from X: fixed the 6-hour search cooldown showing a generic retry error instead of the next available search time.
