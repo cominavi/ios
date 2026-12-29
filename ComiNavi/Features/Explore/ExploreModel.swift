@@ -296,6 +296,11 @@ struct ExploreCircle: Identifiable {
     /// The catalog hall name ("西12", "東123") when the catalog layout knows
     /// it. It adds the hall direction to `spaceLabel`.
     var hallName: String? = nil
+    var xHandles: [String] = []
+
+    var hallDirection: BigSightVenue.Direction? {
+        hallName.flatMap(BigSightVenue.direction(matching:))
+    }
 
     var id: Int { circle.id }
     var circles: [CirclemsDataSchema.ComiketCircleWC] {
@@ -388,6 +393,7 @@ struct ExploreCircle: Identifiable {
             circle.description,
             genreName,
             blockName,
+            xHandles.isEmpty ? nil : xHandles.joined(separator: " "),
             tags.joined(separator: " "),
             enrichment?.searchableText,
         ]
@@ -414,13 +420,33 @@ struct ExploreTagFacet: Identifiable, Equatable {
 
 private struct ExploreSearchDocument: Sendable {
     let circleID: Int
+    let day: Int
+    let direction: BigSightVenue.Direction?
+    let blockName: String
+    let spaceNumber: Int?
+    let subspace: Int
+    let isCombinedAB: Bool
     let primaryText: String
     let ocrText: String
 
     init(circle: ExploreCircle) {
         circleID = circle.id
+        day = circle.day
+        direction = circle.hallDirection
+        blockName = circle.blockName
+        spaceNumber = (circle.circle.spaceNo ?? 0) > 0 ? circle.circle.spaceNo : nil
+        subspace = circle.circle.spaceNoSub == 1 ? 1 : 0
+        isCombinedAB = circle.isCombinedAB
         primaryText = JapaneseSearchNormalizer.normalize(circle.searchableText)
         ocrText = JapaneseSearchNormalizer.normalize(circle.ocrSearchableText)
+    }
+
+    func matchesSpace(code: ComiketSpaceCodeQuery, ignoringCase: Bool) -> Bool {
+        (code.day == nil || code.day == day)
+            && (code.direction == nil || direction == nil || direction == code.direction)
+            && spaceNumber == code.spaceNumber
+            && (code.subspace == nil || code.subspace == subspace || isCombinedAB)
+            && code.matches(blockName: blockName, ignoringCase: ignoringCase)
     }
 }
 
@@ -436,11 +462,19 @@ private enum ExploreSearchEngine {
     ) -> ExploreSearchResult? {
         guard !Task.isCancelled else { return nil }
 
-        let keywords = query
-            .split(whereSeparator: \.isWhitespace)
-            .map { JapaneseSearchNormalizer.normalize(String($0)) }
-        guard !keywords.isEmpty else {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let spaceCode = ComiketSpaceCodeQuery.parse(trimmed)
+        let keywords = JapaneseSearchNormalizer.normalizedTerms(in: trimmed)
+        guard !keywords.isEmpty || spaceCode != nil else {
             return ExploreSearchResult(scoresByCircleID: [:], hasKeywords: false)
+        }
+
+        var exactBlockDays: Set<Int> = []
+        if let code = spaceCode {
+            for document in documents where document.matchesSpace(code: code, ignoringCase: false) {
+                guard !Task.isCancelled else { return nil }
+                exactBlockDays.insert(document.day)
+            }
         }
 
         var scoresByCircleID: [Int: Int] = [:]
@@ -448,19 +482,35 @@ private enum ExploreSearchEngine {
         for document in documents {
             guard !Task.isCancelled else { return nil }
 
-            var score = 0
+            let spaceScore: Int
+            if let code = spaceCode {
+                if document.matchesSpace(code: code, ignoringCase: false) {
+                    spaceScore = 1_000
+                } else if !exactBlockDays.contains(document.day),
+                    document.matchesSpace(code: code, ignoringCase: true)
+                {
+                    spaceScore = 500
+                } else {
+                    spaceScore = 0
+                }
+            } else {
+                spaceScore = 0
+            }
+
+            var keywordScore = keywords.isEmpty ? -1 : 0
             for keyword in keywords {
                 if document.primaryText.contains(keyword) {
-                    score += 100
+                    keywordScore += 100
                 } else if document.ocrText.contains(keyword) {
-                    score += 1
+                    keywordScore += 1
                 } else {
-                    score = -1
+                    keywordScore = -1
                     break
                 }
             }
-            if score >= 0 {
-                scoresByCircleID[document.circleID] = score
+
+            if spaceScore > 0 || keywordScore >= 0 {
+                scoresByCircleID[document.circleID] = spaceScore + max(keywordScore, 0)
             }
         }
         return ExploreSearchResult(
@@ -1823,6 +1873,11 @@ final class ExploreModel {
             if index.isMultiple(of: 256), Task.isCancelled { return nil }
             guard let circle = memberCircles.first else { continue }
             let enrichment = ExploreCircle.enrichment(of: memberCircles, in: enrichments)
+            var seenHandles: Set<String> = []
+            let xHandles = memberCircles.flatMap { member in
+                [extensionsByCircleID[member.id]?.twitterURL, member.url]
+            }.compactMap { CircleExternalLinkNormalizer.searchableXHandle(from: $0) }
+                .filter { seenHandles.insert($0.lowercased()).inserted }
             builtCircles.append(
                 ExploreCircle(
                     circle: circle,
@@ -1831,7 +1886,8 @@ final class ExploreModel {
                     blockName: circle.blockId.flatMap { blocksByID[$0] } ?? "",
                     tags: enrichment?.tagLabels ?? [],
                     enrichment: enrichment,
-                    hallName: circle.blockId.flatMap { hallNamesByBlockID[$0] }
+                    hallName: circle.blockId.flatMap { hallNamesByBlockID[$0] },
+                    xHandles: xHandles
                 )
             )
         }

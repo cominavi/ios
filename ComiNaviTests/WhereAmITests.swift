@@ -556,6 +556,42 @@ final class WhereAmITests: XCTestCase {
         XCTAssertEqual(WhereAmIResolver.venueDisplayName(for: "西12"), "West 1–2")
     }
 
+    func testSpaceCodeQueryParsesHallNumbersHallWordsAndCopiedAddresses() {
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東4 ア-12b"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 1)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("1日目 東1ホール Ａ01a"),
+            .init(day: 1, direction: .east, blockName: "A", spaceNumber: 1, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("Day 1 · East 1 · あ02a"),
+            .init(day: 1, direction: .east, blockName: "あ", spaceNumber: 2, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("Day 2 · West Halls · あ12b"),
+            .init(day: 2, direction: .west, blockName: "あ", spaceNumber: 12, subspace: 1)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東123壁 A01ab"),
+            .init(day: nil, direction: .east, blockName: "A", spaceNumber: 1, subspace: nil)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("East H01a"),
+            .init(day: nil, direction: .east, blockName: "H", spaceNumber: 1, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("E12a"),
+            .init(day: nil, direction: nil, blockName: "E", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("ア—12b"),
+            .init(day: nil, direction: nil, blockName: "ア", spaceNumber: 12, subspace: 1)
+        )
+        XCTAssertNil(ComiketSpaceCodeQuery.parse("0日目 東1 A01a"))
+    }
+
     private func venue(
         id: Int,
         name: String,

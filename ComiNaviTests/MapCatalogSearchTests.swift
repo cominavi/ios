@@ -102,6 +102,18 @@ final class MapCatalogSearchTests: XCTestCase {
         XCTAssertTrue(underscoreMatches.isEmpty)
     }
 
+    func testNormalizerMatchesWaveDashAndLeadingAtHandle() {
+        XCTAssertEqual(
+            JapaneseSearchNormalizer.normalize("東方〜紅魔郷〜"),
+            JapaneseSearchNormalizer.normalize("東方～紅魔郷～")
+        )
+        XCTAssertEqual(
+            JapaneseSearchNormalizer.normalizedTerms(in: "@First_Artist ＠Second"),
+            ["first_artist", "second"]
+        )
+        XCTAssertEqual(JapaneseSearchNormalizer.normalizedTerms(in: "@"), ["@"])
+    }
+
     func testBookmarkLocationsRetainExactHallWithinCombinedMap() async throws {
         let database = try makeBookmarkLocationDatabase()
         let catalog = SQLiteMapCatalog(mainDatabase: database, imageDatabase: database)

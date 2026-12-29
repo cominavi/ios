@@ -248,6 +248,109 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(model.visibleCircles.map(\.id), [2, 1])
     }
 
+    func testSearchMatchesSpaceCodesCaseSensitivelyAndHandlesAtHandles() async {
+        let lowerBlock = makeExploreCircle(
+            id: 1,
+            day: 1,
+            genreID: 10,
+            name: "Lower A Circle",
+            penName: "Lower Artist",
+            description: "Books",
+            tags: [],
+            blockName: "a",
+            spaceNumber: 1,
+            hallName: "東1"
+        )
+        let upperBlock = makeExploreCircle(
+            id: 2,
+            day: 1,
+            genreID: 10,
+            name: "Upper A Circle",
+            penName: "Upper Artist",
+            description: "Goods",
+            tags: [],
+            enrichment: makeEnrichment(
+                postID: "handle-post",
+                handle: "first_artist",
+                text: "New release",
+                date: Date(timeIntervalSince1970: 100),
+                postConfidence: .high,
+                placementConfidence: .high
+            ),
+            blockName: "A",
+            spaceNumber: 2,
+            hallName: "東1",
+            xHandles: [
+                CircleExternalLinkNormalizer.searchableXHandle(from: "https://x.com/catalog_handle"),
+            ].compactMap { $0 }
+        )
+        let upperSpaceOneBase = makeExploreCircle(
+            id: 3,
+            day: 1,
+            genreID: 10,
+            name: "Combined Circle",
+            penName: "Pair Artist",
+            description: "Both sides",
+            tags: [],
+            blockName: "A",
+            spaceNumber: 1,
+            hallName: "東1"
+        )
+        var upperSpaceOne = upperSpaceOneBase
+        upperSpaceOne.memberCircles = [
+            upperSpaceOneBase.circle,
+            makeExploreCircle(
+                id: 4,
+                day: 1,
+                genreID: 10,
+                name: "Combined Circle",
+                penName: "Pair Artist",
+                description: "Both sides",
+                tags: [],
+                blockName: "A",
+                spaceNumber: 1,
+                spaceNoSub: 1,
+                hallName: "東1"
+            ).circle,
+        ]
+        let model = ExploreModel(
+            circles: [lowerBlock, upperBlock, upperSpaceOne],
+            selectedDay: 1
+        )
+        await model.load()
+
+        model.searchQuery = "A02a"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+
+        model.searchQuery = "東1 A-02a"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+
+        // Day 1 has both "a" and "A" at space 1, so lowercase prefers "a".
+        model.searchQuery = "a01a"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [1])
+
+        // Combined a+b circle matches both sides of its table.
+        model.searchQuery = "A01b"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [3])
+
+        // Only uppercase "A" exists at space 2, so lowercase falls back to "A".
+        model.searchQuery = "a02a"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+
+        model.searchQuery = "@first_artist"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+
+        model.searchQuery = "＠catalog_handle"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+    }
+
     func testSearchTreatsHiraganaAndKatakanaAsEquivalent() async {
         let circle = makeExploreCircle(
             id: 31,
@@ -1971,7 +2074,12 @@ final class ExploreModelTests: XCTestCase {
         penName: String,
         description: String,
         tags: [String],
-        enrichment: CatalogCircleEnrichment? = nil
+        enrichment: CatalogCircleEnrichment? = nil,
+        blockName: String = "A",
+        spaceNumber: Int? = nil,
+        spaceNoSub: Int = 0,
+        hallName: String? = nil,
+        xHandles: [String] = []
     ) -> ExploreCircle {
         ExploreCircle(
             circle: CirclemsDataSchema.ComiketCircleWC(
@@ -1981,8 +2089,8 @@ final class ExploreModelTests: XCTestCase {
                 cutIndex: id,
                 day: day,
                 blockId: id,
-                spaceNo: id,
-                spaceNoSub: 0,
+                spaceNo: spaceNumber ?? id,
+                spaceNoSub: spaceNoSub,
                 genreId: genreID,
                 circleName: name,
                 circleKana: nil,
@@ -1999,9 +2107,11 @@ final class ExploreModelTests: XCTestCase {
                 updateFlag: nil
             ),
             genreName: genreID == 10 ? "Animation" : "Technology",
-            blockName: "A",
+            blockName: blockName,
             tags: tags,
-            enrichment: enrichment
+            enrichment: enrichment,
+            hallName: hallName,
+            xHandles: xHandles
         )
     }
 

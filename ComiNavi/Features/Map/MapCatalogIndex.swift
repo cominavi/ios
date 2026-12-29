@@ -4,7 +4,7 @@ import GRDB
 actor MapCatalogIndex {
     private enum MetadataKey {
         static let catalogDigest = "catalogDigest"
-        static let searchFormatVersion = 2
+        static let searchFormatVersion = 3
     }
 
     private struct SourceCircle: Sendable {

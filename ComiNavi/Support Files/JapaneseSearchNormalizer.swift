@@ -4,6 +4,7 @@ enum JapaneseSearchNormalizer {
     static func normalize(_ value: String) -> String {
         let folded = value
             .precomposedStringWithCompatibilityMapping
+            .replacingOccurrences(of: "\u{301C}", with: "~")
             .folding(
                 options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
                 locale: Locale(identifier: "ja_JP")
@@ -14,7 +15,10 @@ enum JapaneseSearchNormalizer {
     static func normalizedTerms(in value: String) -> [String] {
         normalize(value)
             .split(whereSeparator: \.isWhitespace)
-            .map(String.init)
+            .map { term in
+                let stripped = term.drop(while: { $0 == "@" })
+                return stripped.isEmpty ? String(term) : String(stripped)
+            }
     }
 
     static func searchableText(_ values: [String]) -> String {
