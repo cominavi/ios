@@ -12,36 +12,52 @@ final class WhereAmILocationService: NSObject {
     private(set) var isUpdatingHeading = false
     private(set) var isLowPowerModeEnabled: Bool
 
-    @ObservationIgnored private let manager: CLLocationManager
+    @ObservationIgnored private var manager: CLLocationManager?
     @ObservationIgnored private let simulated: Bool
     @ObservationIgnored private var wantsLocationUpdates = false
     @ObservationIgnored private var wantsHeadingUpdates = false
 
+    var hasCreatedLocationManager: Bool { manager != nil }
+
     init(
-        locationManager: CLLocationManager = CLLocationManager(),
+        locationManager: CLLocationManager? = nil,
         simulatedReading: WhereAmILocationReading? = nil,
         simulatedHeading: Double? = nil,
         simulatedAuthorizationStatus: CLAuthorizationStatus? = nil,
         isLowPowerModeEnabled: Bool = false
     ) {
-        manager = locationManager
         simulated =
             simulatedReading != nil || simulatedHeading != nil
             || simulatedAuthorizationStatus != nil
         authorizationStatus =
             simulatedAuthorizationStatus
-            ?? (simulated ? .authorizedWhenInUse : manager.authorizationStatus)
+            ?? (simulated ? .authorizedWhenInUse : .notDetermined)
         latestReading = simulatedReading
         headingDegrees = simulatedHeading
         self.isLowPowerModeEnabled = isLowPowerModeEnabled
         super.init()
 
+        if let locationManager {
+            configureManager(locationManager)
+        }
+    }
+
+    private func configureManager(_ locationManager: CLLocationManager) {
+        manager = locationManager
         if !simulated {
-            manager.delegate = self
+            locationManager.delegate = self
         }
         applyPowerPolicy()
-        manager.activityType = .otherNavigation
-        manager.pausesLocationUpdatesAutomatically = true
+        locationManager.activityType = .otherNavigation
+        locationManager.pausesLocationUpdatesAutomatically = true
+    }
+
+    @discardableResult
+    private func ensureManager() -> CLLocationManager {
+        if let manager { return manager }
+        let created = CLLocationManager()
+        configureManager(created)
+        return created
     }
 
     func updatePowerPolicy(isLowPowerModeEnabled: Bool) {
@@ -66,12 +82,21 @@ final class WhereAmILocationService: NSObject {
             return
         }
 
-        authorizationStatus = manager.authorizationStatus
+        if !locationUpdates && !headingUpdates && manager == nil {
+            isUpdatingLocation = false
+            isUpdatingHeading = false
+            return
+        }
+
+        let manager = ensureManager()
 
         if !locationUpdates {
             stopLocationUpdates()
-        } else if let cached = manager.location, cached.horizontalAccuracy >= 0 {
-            latestReading = Self.reading(from: cached)
+        } else {
+            authorizationStatus = manager.authorizationStatus
+            if let cached = manager.location, cached.horizontalAccuracy >= 0 {
+                latestReading = Self.reading(from: cached)
+            }
         }
 
         if headingUpdates {
@@ -109,12 +134,13 @@ final class WhereAmILocationService: NSObject {
 
     private func beginLocationUpdates() {
         guard wantsLocationUpdates, !isUpdatingLocation else { return }
+        let manager = ensureManager()
         isUpdatingLocation = true
         manager.startUpdatingLocation()
     }
 
     private func stopLocationUpdates() {
-        manager.stopUpdatingLocation()
+        manager?.stopUpdatingLocation()
         isUpdatingLocation = false
     }
 
@@ -123,6 +149,7 @@ final class WhereAmILocationService: NSObject {
             isUpdatingHeading = false
             return
         }
+        let manager = ensureManager()
         refreshHeadingOrientation()
         guard !isUpdatingHeading else { return }
         isUpdatingHeading = true
@@ -130,11 +157,12 @@ final class WhereAmILocationService: NSObject {
     }
 
     private func stopHeadingUpdates() {
-        manager.stopUpdatingHeading()
+        manager?.stopUpdatingHeading()
         isUpdatingHeading = false
     }
 
     private func applyPowerPolicy() {
+        guard let manager else { return }
         if isLowPowerModeEnabled {
             manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
             manager.distanceFilter = 25
@@ -202,7 +230,8 @@ final class WhereAmILocationService: NSObject {
         case .unknown, .faceUp, .faceDown: nil
         @unknown default: nil
         }
-        guard let orientation = resolvedOrientation ?? fallbackOrientation,
+        guard let manager,
+            let orientation = resolvedOrientation ?? fallbackOrientation,
             manager.headingOrientation != orientation
         else { return false }
         manager.headingOrientation = orientation

@@ -115,6 +115,13 @@ final class TelemetryTests: XCTestCase {
         }
     }
 
+    func testCirclemsAuthorizationFlowErrorsMapToDistinctResultCodes() {
+        XCTAssertEqual(ResultCode.failure(CirclemsAuthorizationFlowError.authorizationFailed), .denied)
+        XCTAssertEqual(ResultCode.failure(CirclemsAuthorizationFlowError.expired), .expired)
+        XCTAssertEqual(ResultCode.failure(CirclemsAuthorizationFlowError.invalidCallback), .invalid)
+        XCTAssertEqual(ResultCode.failure(CirclemsAuthorizationFlowError.flowPending), .pending)
+    }
+
     /// Loopback-only test client with no real key and no swizzling.
     /// Stop each SDK event before it reaches the queue.
     @MainActor

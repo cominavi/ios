@@ -75,6 +75,14 @@ enum ResultCode: String, Sendable {
             default: break
             }
         }
+        if let e = error as? CirclemsAuthorizationFlowError {
+            switch e {
+            case .authorizationFailed: return .denied
+            case .expired: return .expired
+            case .invalidCallback: return .invalid
+            case .flowPending: return .pending
+            }
+        }
         return .failed
     }
 }

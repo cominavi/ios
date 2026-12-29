@@ -1334,10 +1334,10 @@ final class UnifiedMapHostView: UIView {
         guard window != nil else { return }
         updateEventTime()
         let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { [weak self] path in
+        monitor.pathUpdateHandler = { [weak self, weak monitor] path in
             let satisfied = path.status == .satisfied
-            Task { @MainActor [weak self] in
-                guard let self else { return }
+            Task { @MainActor [weak self, weak monitor] in
+                guard let self, let monitor, self.basemapPathMonitor === monitor else { return }
                 let wasUnsatisfied = self.isBasemapNetworkSatisfied == false
                 self.isBasemapNetworkSatisfied = satisfied
                 if satisfied && (wasUnsatisfied || self.basemapState == .unavailable) {

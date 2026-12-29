@@ -351,6 +351,86 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(model.visibleCircles.map(\.id), [2])
     }
 
+    func testSinglePassFacetsCountShinagakiHighConfidenceGenresAndTags() async {
+        let high = makeExploreCircle(
+            id: 1,
+            day: 1,
+            genreID: 10,
+            name: "High Confidence",
+            penName: "One",
+            description: "",
+            tags: ["Original", "Artbook"],
+            enrichment: makeEnrichment(
+                postID: "p1",
+                handle: "one",
+                text: "Menu",
+                date: Date(timeIntervalSince1970: 100),
+                postConfidence: .high,
+                placementConfidence: .high
+            )
+        )
+        let low = makeExploreCircle(
+            id: 2,
+            day: 1,
+            genreID: 10,
+            name: "Low Confidence",
+            penName: "Two",
+            description: "",
+            tags: ["Original"],
+            enrichment: makeEnrichment(
+                postID: "p2",
+                handle: "two",
+                text: "Maybe",
+                date: Date(timeIntervalSince1970: 200),
+                postConfidence: .low,
+                placementConfidence: .low
+            )
+        )
+        let plain = makeExploreCircle(
+            id: 3,
+            day: 1,
+            genreID: 20,
+            name: "Catalog Only",
+            penName: "Three",
+            description: "",
+            tags: []
+        )
+        let otherDay = makeExploreCircle(
+            id: 4,
+            day: 2,
+            genreID: 20,
+            name: "Day 2",
+            penName: "Four",
+            description: "",
+            tags: ["Day2Tag"]
+        )
+        let model = ExploreModel(circles: [high, low, plain, otherDay], selectedDay: 1)
+        await model.load()
+
+        XCTAssertEqual(model.selectedDayCircleCount, 3)
+        XCTAssertEqual(model.shinagakiCircleCount, 2)
+        XCTAssertEqual(model.highConfidenceShinagakiCircleCount, 1)
+        XCTAssertEqual(model.genreFacets, [
+            ExploreGenreFacet(id: 10, name: "Animation", count: 2),
+            ExploreGenreFacet(id: 20, name: "Technology", count: 1),
+        ])
+        XCTAssertEqual(model.tagFacets, [
+            ExploreTagFacet(name: "Original", count: 2),
+            ExploreTagFacet(name: "Artbook", count: 1),
+        ])
+
+        model.select(day: 2)
+        XCTAssertEqual(model.selectedDayCircleCount, 1)
+        XCTAssertEqual(model.shinagakiCircleCount, 0)
+        XCTAssertEqual(model.highConfidenceShinagakiCircleCount, 0)
+        XCTAssertEqual(model.genreFacets, [
+            ExploreGenreFacet(id: 20, name: "Technology", count: 1),
+        ])
+        XCTAssertEqual(model.tagFacets, [
+            ExploreTagFacet(name: "Day2Tag", count: 1),
+        ])
+    }
+
     func testSearchTreatsHiraganaAndKatakanaAsEquivalent() async {
         let circle = makeExploreCircle(
             id: 31,

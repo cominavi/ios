@@ -1078,7 +1078,7 @@ final class ExploreModel {
         if update.changesTags {
             recomputeFacets()
         } else {
-            countItemLists(in: allCircles.filter { $0.day == selectedDay })
+            countItemListsForSelectedDay()
         }
     }
 
@@ -1537,34 +1537,63 @@ final class ExploreModel {
         recomputeVisibleCircles()
     }
 
-    private func countItemLists(in circlesForDay: [ExploreCircle]) {
-        shinagakiCircleCount = circlesForDay.count { $0.hasShinagaki }
-        highConfidenceShinagakiCircleCount = circlesForDay.count {
-            $0.enrichment?.hasHighConfidencePost == true
+    private func countItemListsForSelectedDay() {
+        var shinagakiCount = 0
+        var highConfidenceCount = 0
+        for circle in allCircles where circle.day == selectedDay {
+            if circle.hasShinagaki { shinagakiCount += 1 }
+            if circle.enrichment?.hasHighConfidencePost == true { highConfidenceCount += 1 }
         }
+        shinagakiCircleCount = shinagakiCount
+        highConfidenceShinagakiCircleCount = highConfidenceCount
     }
 
     private func recomputeFacets() {
-        let circlesForDay = allCircles.filter { $0.day == selectedDay }
-        selectedDayCircleCount = circlesForDay.count
-        countItemLists(in: circlesForDay)
+        var dayCount = 0
+        var shinagakiCount = 0
+        var highConfidenceCount = 0
+        var genreCounts: [Int: (name: String, count: Int)] = [:]
+        var tagCounts: [String: Int] = [:]
+        var hasAnyTags = false
+        var discoveryDocuments: [ExploreDiscoveryDocument] = []
+        discoveryDocuments.reserveCapacity(allCircles.count)
 
-        let genreCounts = Dictionary(grouping: circlesForDay.compactMap { circle -> (Int, String)? in
-            guard let id = circle.genreID, let name = circle.genreName else { return nil }
-            return (id, name)
-        }, by: { $0.0 })
-        genreFacets = genreCounts.compactMap { id, values in
-            guard let name = values.first?.1 else { return nil }
-            return ExploreGenreFacet(id: id, name: name, count: values.count)
+        for circle in allCircles where circle.day == selectedDay {
+            dayCount += 1
+            if circle.hasShinagaki { shinagakiCount += 1 }
+            if circle.enrichment?.hasHighConfidencePost == true { highConfidenceCount += 1 }
+            if let id = circle.genreID, let name = circle.genreName {
+                if let existing = genreCounts[id] {
+                    genreCounts[id] = (existing.name, existing.count + 1)
+                } else {
+                    genreCounts[id] = (name, 1)
+                }
+            }
+            if !circle.tags.isEmpty {
+                hasAnyTags = true
+                for tag in circle.tags {
+                    tagCounts[tag, default: 0] += 1
+                }
+            }
+            discoveryDocuments.append(
+                ExploreDiscoveryDocument(circleID: circle.id, tags: circle.tags)
+            )
+        }
+
+        selectedDayCircleCount = dayCount
+        shinagakiCircleCount = shinagakiCount
+        highConfidenceShinagakiCircleCount = highConfidenceCount
+
+        genreFacets = genreCounts.map { id, entry in
+            ExploreGenreFacet(id: id, name: entry.name, count: entry.count)
         }
         .sorted {
             if $0.count != $1.count { return $0.count > $1.count }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
 
-        let tagCounts = Dictionary(grouping: circlesForDay.flatMap(\.tags), by: { $0 })
-        tagFacets = tagCounts.map { name, values in
-            ExploreTagFacet(name: name, count: values.count)
+        tagFacets = tagCounts.map { name, count in
+            ExploreTagFacet(name: name, count: count)
         }
         .sorted {
             if $0.count != $1.count { return $0.count > $1.count }
@@ -1580,7 +1609,7 @@ final class ExploreModel {
         {
             self.selectedTag = nil
         }
-        scheduleDiscoveryRebuild(for: circlesForDay)
+        scheduleDiscoveryRebuild(documents: discoveryDocuments, hasTags: hasAnyTags)
     }
 
     private func recomputeVisibleCirclesAfterFilterChange() {
@@ -1747,24 +1776,17 @@ final class ExploreModel {
         }
     }
 
-    private func scheduleDiscoveryRebuild(for circles: [ExploreCircle]) {
+    private func scheduleDiscoveryRebuild(documents: [ExploreDiscoveryDocument], hasTags: Bool) {
         discoveryRevision += 1
         let revision = discoveryRevision
         discoveryTask?.cancel()
-
-        let documents = circles.map { circle in
-            ExploreDiscoveryDocument(
-                circleID: circle.id,
-                tags: circle.tags
-            )
-        }
 
         // A day without tags has no popular tags to build: the demo and App
         // Review catalogs ship without enrichment. Settle the empty result at
         // once. A loading state here showed the "Popular tags" skeleton for
         // a moment on every load and day switch, then removed it, so the
         // grid jumped down and back.
-        guard documents.contains(where: { !$0.tags.isEmpty }) else {
+        guard hasTags else {
             discoveryTask = nil
             discoveryIndex = .empty
             allDiscoveryTerms = []
@@ -1874,10 +1896,18 @@ final class ExploreModel {
             guard let circle = memberCircles.first else { continue }
             let enrichment = ExploreCircle.enrichment(of: memberCircles, in: enrichments)
             var seenHandles: Set<String> = []
-            let xHandles = memberCircles.flatMap { member in
-                [extensionsByCircleID[member.id]?.twitterURL, member.url]
-            }.compactMap { CircleExternalLinkNormalizer.searchableXHandle(from: $0) }
-                .filter { seenHandles.insert($0.lowercased()).inserted }
+            let xHandles = memberCircles.flatMap { member -> [String] in
+                [
+                    CircleExternalLinkNormalizer.searchableXHandle(
+                        from: extensionsByCircleID[member.id]?.twitterURL,
+                        allowsBareHandle: true
+                    ),
+                    CircleExternalLinkNormalizer.searchableXHandle(
+                        from: member.url,
+                        allowsBareHandle: false
+                    ),
+                ].compactMap { $0 }
+            }.filter { seenHandles.insert($0.lowercased()).inserted }
             builtCircles.append(
                 ExploreCircle(
                     circle: circle,
