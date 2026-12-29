@@ -1,3 +1,5 @@
+- Search: find circles in Explore and Map using booth addresses with hall numbers (such as East 4 ア-12b), @handles, or wave-dash titles.
+- Map: automatically reloads the surrounding street map once your connection returns after opening the map offline.
 - Find Circles from X: fixed the 6-hour search cooldown showing a generic retry error instead of the next available search time.
 - Map: reduced redundant venue event layer checks when returning to the app on crowded networks.
 - Circle details: add parsed item list entries to a Shared Plan in one tap.
