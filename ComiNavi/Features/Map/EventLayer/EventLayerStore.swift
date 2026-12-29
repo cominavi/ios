@@ -152,18 +152,24 @@ final class EventLayerStore {
         return { request in try await URLSession.shared.data(for: request, delegate: FirstPartyRedirect.shared) }
     }
 
+    static let minimumForegroundRefreshInterval: TimeInterval = 300
+
     private(set) var layers: [Int: EventLayer] = [:]
     @ObservationIgnored private var loaded: Set<Int> = []
+    @ObservationIgnored private var refreshedAt: [Int: Date] = [:]
     @ObservationIgnored private var refreshes: [Int: Task<RefreshOutcome, Never>] = [:]
     @ObservationIgnored private let fetcher: EventLayerFetcher
     @ObservationIgnored private let files: EventLayerFiles
+    @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let log = Logger(subsystem: "ComiNavi", category: "EventLayer")
 
     @ObservationIgnored private let makeWorkflow: () -> Workflow
 
     init(fetcher: EventLayerFetcher, files: EventLayerFiles,
+         now: @escaping () -> Date = { Date() },
          makeWorkflow: @escaping () -> Workflow = { Workflow(.layer) }) {
         self.makeWorkflow = makeWorkflow
+        self.now = now
         self.fetcher = fetcher
         self.files = files
     }
@@ -185,6 +191,22 @@ final class EventLayerStore {
         }
     }
 
+    /// Asks the service when no check has succeeded within `minimumInterval`.
+    /// Offline and transient failures do not start the cooldown, so the next
+    /// return to the app tries again.
+    @discardableResult
+    func refreshIfDue(
+        comiketNo: Int,
+        minimumInterval: TimeInterval = EventLayerStore.minimumForegroundRefreshInterval
+    ) async -> RefreshOutcome? {
+        load(comiketNo: comiketNo)
+        if let running = refreshes[comiketNo] { return await running.value }
+        if let last = refreshedAt[comiketNo], now().timeIntervalSince(last) < minimumInterval {
+            return nil
+        }
+        return await refresh(comiketNo: comiketNo)
+    }
+
     /// Asks the service for a newer file. Concurrent calls for one Comiket
     /// share one request.
     @discardableResult
@@ -198,15 +220,14 @@ final class EventLayerStore {
             let result = await Workflow.$current.withValue(workflow) {
                 await performRefresh(comiketNo: comiketNo)
             }
-            let outcome: ResultCode = switch result {
-            case .updated: .applied
-            case .notModified, .kept: .unchanged
-            case .notFound: .unavailable
-            case .rejected: .invalid
-            case .failed: .failed
+            workflow.finish(result.code)
+            switch result.outcome {
+            case .updated, .notModified, .kept:
+                refreshedAt[comiketNo] = now()
+            case .notFound, .rejected, .failed:
+                break
             }
-            workflow.finish(outcome)
-            return result
+            return result.outcome
         }
         refreshes[comiketNo] = task
         let outcome = await task.value
@@ -214,7 +235,7 @@ final class EventLayerStore {
         return outcome
     }
 
-    private func performRefresh(comiketNo: Int) async -> RefreshOutcome {
+    private func performRefresh(comiketNo: Int) async -> (outcome: RefreshOutcome, code: ResultCode) {
         // The ETag only when its file is still readable: a lost cache must
         // get the whole file again.
         let etag = files.cachedData(comiketNo: comiketNo) == nil ? nil : files.cachedETag(comiketNo: comiketNo)
@@ -223,26 +244,26 @@ final class EventLayerStore {
             result = try await fetcher.fetch(comiketNo: comiketNo, etag: etag)
         } catch {
             log.notice("C\(comiketNo) event layer not refreshed: \(String(describing: error), privacy: .public)")
-            return .failed
+            return (.failed, ResultCode.failure(error))
         }
         switch result {
         case .notModified:
-            return .notModified
+            return (.notModified, .unchanged)
         case .notFound:
-            return .notFound
+            return (.notFound, .unavailable)
         case .modified(let data, let newETag):
             let layer: EventLayer
             do {
                 layer = try EventLayer.decode(data, comiketNo: comiketNo)
             } catch let error as EventLayer.DecodeError {
                 log.error("C\(comiketNo) event layer rejected: \(String(describing: error), privacy: .public)")
-                return .rejected(error)
+                return (.rejected(error), .invalid)
             } catch {
-                return .failed
+                return (.failed, .failed)
             }
             if let current = layers[comiketNo], layer.publishedAt < current.publishedAt {
                 log.notice("C\(comiketNo) event layer from the service is older than the current one; kept")
-                return .kept
+                return (.kept, .unchanged)
             }
             do {
                 try files.writeCache(data, etag: newETag, comiketNo: comiketNo)
@@ -252,7 +273,7 @@ final class EventLayerStore {
             if layers[comiketNo] != layer {
                 layers[comiketNo] = layer
             }
-            return .updated
+            return (.updated, .applied)
         }
     }
 

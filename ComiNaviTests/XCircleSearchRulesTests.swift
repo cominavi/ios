@@ -72,10 +72,14 @@ final class XCircleSearchRulesTests: XCTestCase {
 
     func testServiceErrorsMapToTheirReasonByCode() {
         let next = Date(timeIntervalSince1970: 1_000)
-        XCTAssertEqual(
-            XCircleSearchIssue(FollowingImportAPIError.server(code: "rate_limited", message: "slow down", nextAllowedAt: next)),
-            .rateLimited(until: next)
-        )
+        for code in ["import_cooldown", "following_import_rate_limited", "rate_limited"] {
+            let issue = XCircleSearchIssue(FollowingImportAPIError.server(code: code, message: "slow down", nextAllowedAt: next))
+            XCTAssertEqual(issue, .rateLimited(until: next), code)
+            XCTAssertFalse(issue.canRetry, code)
+        }
+        let inProgress = XCircleSearchIssue(FollowingImportAPIError.server(code: "import_in_progress", message: "running", nextAllowedAt: next))
+        XCTAssertEqual(inProgress, .didNotFinish)
+        XCTAssertTrue(inProgress.canRetry)
         XCTAssertEqual(
             XCircleSearchIssue(FollowingImportAPIError.server(
                 code: "twitter_following_limit_exceeded",

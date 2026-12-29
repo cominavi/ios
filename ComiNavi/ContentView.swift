@@ -163,7 +163,7 @@ struct ContentView: View {
             if phase == .active {
                 CirclemsAutoCopy.shared.copyIfDue()
                 refreshEventLayer()
-                ComiketReminderRefresher.shared.refreshLayer()
+                ComiketReminderRefresher.shared.refreshLayerIfDue()
                 storeFavoriteItemLists()
                 catalogLibrary.refreshEventsIfStale()
                 // Only a return to the app shows today's day. A moment under
@@ -255,7 +255,7 @@ struct ContentView: View {
               TableRegistration.bundled(comiketNo: circle.comiket.number) != nil
         else { return }
         let comiketNo = EventLayerComiket.number(forCatalog: circle.comiket.number)
-        Task { await EventLayerStore.shared.refresh(comiketNo: comiketNo) }
+        Task { await EventLayerStore.shared.refreshIfDue(comiketNo: comiketNo) }
     }
 
     /// Observe the active circle keys so a teammate's edit can start a

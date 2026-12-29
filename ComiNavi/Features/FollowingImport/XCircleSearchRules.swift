@@ -40,7 +40,8 @@ enum XCircleSearchIssue: Equatable, Sendable {
                 self = .didNotFinish
             case .server(let code, _, let nextAllowedAt):
                 switch code {
-                case "rate_limited": self = .rateLimited(until: nextAllowedAt)
+                case "import_cooldown", "following_import_rate_limited", "rate_limited":
+                    self = .rateLimited(until: nextAllowedAt)
                 case "twitter_following_limit_exceeded": self = .tooManyFollows
                 default: self = .didNotFinish
                 }
