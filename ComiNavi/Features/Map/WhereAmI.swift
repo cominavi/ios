@@ -161,10 +161,15 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
 
         let day = consumeDay(from: &rest)
         var afterDirection = rest
-        if let direction = consumeDirection(from: &afterDirection),
-            let code = parseSpace(afterDirection, day: day, direction: direction)
-        {
-            return code
+        if let direction = consumeDirection(from: &afterDirection) {
+            var afterHall = afterDirection
+            consumeHall(from: &afterHall)
+            if let code = parseSpace(afterHall, day: day, direction: direction) {
+                return code
+            }
+            if let code = parseSpace(afterDirection, day: day, direction: direction) {
+                return code
+            }
         }
         return parseSpace(rest, day: day, direction: nil)
     }
@@ -232,7 +237,7 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
     }
 
     private static func consumeDay(from rest: inout Substring) -> Int? {
-        if let digit = rest.first, digit.isASCII, let day = digit.wholeNumberValue,
+        if let digit = rest.first, digit.isASCII, let day = digit.wholeNumberValue, day > 0,
             rest.dropFirst().hasPrefix("日目")
         {
             rest.removeFirst(1 + "日目".count)
@@ -241,7 +246,8 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
         if rest.lowercased().hasPrefix("day"),
             let digit = rest.dropFirst(3).first,
             digit.isASCII,
-            let day = digit.wholeNumberValue
+            let day = digit.wholeNumberValue,
+            day > 0
         {
             rest.removeFirst(4)
             return day
@@ -264,9 +270,28 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
         return nil
     }
 
+    private static func consumeHall(from rest: inout Substring) {
+        let words = ["halls", "hall", "ホール"] // l10n-allow-cjk
+        for word in words where rest.lowercased().hasPrefix(word) {
+            rest.removeFirst(word.count)
+            break
+        }
+        let digits = rest.prefix(while: { $0.isASCII && ("1"..."8").contains($0) })
+        if !digits.isEmpty, digits.count <= 3 {
+            rest.removeFirst(digits.count)
+        }
+        for word in words where rest.lowercased().hasPrefix(word) {
+            rest.removeFirst(word.count)
+            break
+        }
+        if rest.hasPrefix("壁") { // l10n-allow-cjk
+            rest.removeFirst()
+        }
+    }
+
     private static func normalized(_ query: String) -> String {
         foldingFullWidthASCII(query).filter { character in
-            !character.isWhitespace && !"-‐–・·_".contains(character)
+            !character.isWhitespace && !"-‐–—―−・·_".contains(character)
         }
     }
 

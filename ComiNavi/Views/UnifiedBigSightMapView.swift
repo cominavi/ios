@@ -1,5 +1,6 @@
 import CoreLocation
 import MapLibre
+import Network
 import OSLog
 import SpriteKit
 import SwiftUI
@@ -617,6 +618,7 @@ final class UnifiedMapHostView: UIView {
     /// Tiles that have not rendered by then are treated as unreachable. The
     /// state still returns to `.ready` if MapLibre completes a render later.
     private static let basemapLoadTimeout: TimeInterval = 10
+    static let basemapRetryCooldown: TimeInterval = 15
     /// The attribution button's `titleTextAttributesTransformer` makes UIKit
     /// build an `AttributeContainer` in the UIKit attribute scope. The first
     /// one in the process looks the scope up in the Swift conformance tables:
@@ -770,6 +772,10 @@ final class UnifiedMapHostView: UIView {
         forKey: UnifiedMapHostView.campusHintSeenKey
     )
     private(set) var basemapState = UnifiedBasemapState.loading
+    private var lastBasemapRetryTime: CFTimeInterval?
+    private var basemapPathMonitor: NWPathMonitor?
+    private var isBasemapNetworkSatisfied: Bool?
+    private(set) var basemapReloadCount = 0
     /// Number of SwiftUI location buttons trailing the compass.
     private(set) var locationControlCount = 1
     private var compassTrailingConstraint: NSLayoutConstraint!
@@ -1024,6 +1030,7 @@ final class UnifiedMapHostView: UIView {
     }
 
     deinit {
+        basemapPathMonitor?.cancel()
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -1178,10 +1185,33 @@ final class UnifiedMapHostView: UIView {
         self.appearance = appearance
         backgroundColor = appearance.palette.mapBackground
         applyChromeAppearance()
+        reloadBasemapStyle()
+    }
+
+    private func reloadBasemapStyle() {
+        basemapReloadCount += 1
+        streetLayerIDs = []
         basemapView.styleJSON = Self.styleJSON(for: appearance, level: venueLevel)
         beginBasemapLoad()
         lastBasemapCamera = nil
         applyRequestedBasemapCamera()
+    }
+
+    @discardableResult
+    func retryBasemapLoadIfUnavailable(now: CFTimeInterval = CACurrentMediaTime()) -> Bool {
+        guard basemapState == .unavailable,
+              !basemapView.isHidden,
+              isBasemapNetworkSatisfied != false
+        else { return false }
+        #if DEBUG
+        if BlankBasemapForUITesting.isEnabled { return false }
+        #endif
+        if let lastBasemapRetryTime, now - lastBasemapRetryTime < Self.basemapRetryCooldown {
+            return false
+        }
+        lastBasemapRetryTime = now
+        reloadBasemapStyle()
+        return true
     }
 
     /// Places the campus's tables, block letters and hall codes on the
@@ -1255,6 +1285,9 @@ final class UnifiedMapHostView: UIView {
             basemapTimeoutWorkItem?.cancel()
             basemapTimeoutWorkItem = nil
         }
+        if state == .ready {
+            lastBasemapRetryTime = nil
+        }
         guard state != basemapState else { return }
         basemapState = state
         if state == .ready || state == .unavailable {
@@ -1286,14 +1319,34 @@ final class UnifiedMapHostView: UIView {
         }
         basemapView.isHidden = false
         updateEventTime()
+        if window != nil {
+            retryBasemapLoadIfUnavailable()
+        }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
         eventClock?.invalidate()
         eventClock = nil
+        basemapPathMonitor?.cancel()
+        basemapPathMonitor = nil
+        isBasemapNetworkSatisfied = nil
         guard window != nil else { return }
         updateEventTime()
+        let monitor = NWPathMonitor()
+        monitor.pathUpdateHandler = { [weak self] path in
+            let satisfied = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let wasUnsatisfied = self.isBasemapNetworkSatisfied == false
+                self.isBasemapNetworkSatisfied = satisfied
+                if satisfied && (wasUnsatisfied || self.basemapState == .unavailable) {
+                    self.retryBasemapLoadIfUnavailable()
+                }
+            }
+        }
+        monitor.start(queue: DispatchQueue(label: "cominavi.map.basemap-path", qos: .utility))
+        basemapPathMonitor = monitor
         // A time window opens or closes on a minute; checking twice a
         // minute keeps the map at most 30 s behind.
         let clock = Timer(timeInterval: 30, repeats: true) { [weak self] _ in

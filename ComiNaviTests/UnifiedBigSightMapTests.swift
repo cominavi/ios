@@ -1084,6 +1084,43 @@ final class UnifiedBigSightMapTests: XCTestCase {
     }
 
     @MainActor
+    func testUnavailableBasemapRetriesWithCooldownAndStaysSteadyUntilReady() async throws {
+        let host = UnifiedMapHostView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+
+        host.mapViewDidFailLoadingMap(host.basemapView, withError: URLError(.notConnectedToInternet))
+        for _ in 0..<100 where host.basemapState != .unavailable {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(host.basemapState, .unavailable)
+
+        XCTAssertTrue(host.retryBasemapLoadIfUnavailable(now: 100))
+        XCTAssertEqual(host.basemapReloadCount, 1)
+        XCTAssertEqual(host.basemapState, .unavailable)
+
+        XCTAssertFalse(host.retryBasemapLoadIfUnavailable(now: 105))
+        XCTAssertEqual(host.basemapReloadCount, 1)
+
+        XCTAssertTrue(host.retryBasemapLoadIfUnavailable(now: 116))
+        XCTAssertEqual(host.basemapReloadCount, 2)
+
+        host.mapViewDidFinishLoadingMap(host.basemapView)
+        for _ in 0..<100 where host.basemapState != .ready {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(host.basemapState, .ready)
+        XCTAssertFalse(host.retryBasemapLoadIfUnavailable(now: 200))
+        XCTAssertEqual(host.basemapReloadCount, 2)
+
+        host.mapViewDidFailLoadingMap(host.basemapView, withError: URLError(.notConnectedToInternet))
+        for _ in 0..<100 where host.basemapState != .unavailable {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(host.basemapState, .unavailable)
+        XCTAssertTrue(host.retryBasemapLoadIfUnavailable(now: 201))
+        XCTAssertEqual(host.basemapReloadCount, 3)
+    }
+
+    @MainActor
     func testCompassIndicatorPointsTowardRenderedNorth() async throws {
         let renderer = UnifiedBigSightScene(campus: makeGeographicCampus())
         let host = UnifiedMapHostView(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
