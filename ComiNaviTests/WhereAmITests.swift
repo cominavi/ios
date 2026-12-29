@@ -549,6 +549,19 @@ final class WhereAmITests: XCTestCase {
         XCTAssertEqual(manager.headingFilter, 2)
     }
 
+    @MainActor
+    func testIdleLocationServiceDefersCreatingCLLocationManager() {
+        let service = WhereAmILocationService()
+
+        XCTAssertFalse(service.hasCreatedLocationManager)
+        service.start(locationUpdates: false, headingUpdates: false)
+        service.updatePowerPolicy(isLowPowerModeEnabled: true)
+        service.stop()
+
+        XCTAssertFalse(service.hasCreatedLocationManager)
+        XCTAssertTrue(service.isLowPowerModeEnabled)
+    }
+
     func testVenueNamesAreReadableAcrossCatalogGenerations() {
         XCTAssertEqual(WhereAmIResolver.venueDisplayName(for: "東123"), "East 1–3")
         XCTAssertEqual(WhereAmIResolver.venueDisplayName(for: "東456"), "East 4–6")

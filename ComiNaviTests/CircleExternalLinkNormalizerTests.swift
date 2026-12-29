@@ -91,4 +91,30 @@ final class CircleExternalLinkNormalizerTests: XCTestCase {
         XCTAssertEqual(links.map(\.kind), [.circlems])
         XCTAssertEqual(links.map(\.preview), ["Circle ID 23002117"])
     }
+
+    func testSearchableXHandleRejectsQueryFragmentSpoofedHostsAndBareWebsiteWords() {
+        XCTAssertEqual(
+            CircleExternalLinkNormalizer.searchableXHandle(from: "https://x.com/cominavi_app?s=20"),
+            "cominavi_app"
+        )
+        XCTAssertEqual(
+            CircleExternalLinkNormalizer.searchableXHandle(from: "https://twitter.com/@UnoRyoku/status/123"),
+            "UnoRyoku"
+        )
+        XCTAssertNil(CircleExternalLinkNormalizer.searchableXHandle(from: "https://x.com/?ref=home"))
+        XCTAssertNil(CircleExternalLinkNormalizer.searchableXHandle(from: "https://x.com/#top"))
+        XCTAssertNil(CircleExternalLinkNormalizer.searchableXHandle(from: "https://x.com/intent/tweet"))
+        XCTAssertNil(CircleExternalLinkNormalizer.searchableXHandle(from: "https://evil-x.com/cominavi_app"))
+        XCTAssertEqual(
+            CircleExternalLinkNormalizer.searchableXHandle(from: "bare_handle", allowsBareHandle: true),
+            "bare_handle"
+        )
+        XCTAssertNil(
+            CircleExternalLinkNormalizer.searchableXHandle(from: "bare_handle", allowsBareHandle: false)
+        )
+        XCTAssertEqual(
+            CircleExternalLinkNormalizer.searchableXHandle(from: "@at_handle", allowsBareHandle: false),
+            "at_handle"
+        )
+    }
 }

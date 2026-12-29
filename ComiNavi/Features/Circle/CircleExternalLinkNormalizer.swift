@@ -294,11 +294,15 @@ enum CircleExternalLinkNormalizer {
 
     /// Extracts a bare X handle quickly without regex or `NSDataDetector`, for
     /// building search documents across the full catalog.
-    static func searchableXHandle(from rawValue: String?) -> String? {
+    static func searchableXHandle(
+        from rawValue: String?,
+        allowsBareHandle: Bool = true
+    ) -> String? {
         guard let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty
         else { return nil }
         if !trimmed.contains("/"), !trimmed.contains(".") {
+            guard allowsBareHandle || trimmed.first == "@" else { return nil }
             return normalizedXHandle(trimmed)
         }
         var remainder = trimmed[...]
@@ -314,11 +318,11 @@ enum CircleExternalLinkNormalizer {
             return nil
         }
         let pathStart = remainder.index(after: hostEnd)
-        let path = remainder[pathStart...]
-        let segment = path
-            .split(omittingEmptySubsequences: true, whereSeparator: { $0 == "/" || $0 == "?" || $0 == "#" })
+        let pathOnly = remainder[pathStart...].prefix(while: { $0 != "?" && $0 != "#" })
+        guard let segment = pathOnly
+            .split(omittingEmptySubsequences: true, whereSeparator: { $0 == "/" })
             .first
-        guard let segment else { return nil }
+        else { return nil }
         return normalizedXHandle(String(segment))
     }
 
