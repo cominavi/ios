@@ -1,5 +1,7 @@
 What changed
 
+• Find Circles from X: fixed the 6-hour search cooldown showing a generic retry error instead of the next available search time.
+• Map: reduced redundant venue event layer checks when returning to the app on crowded networks.
 • Circle details: add parsed item list entries to a Shared Plan in one tap.
 • Shared Plans: pick directly from parsed item list entries in Add an Item, with offline prefetch for circles in your plan.
 • Shared Plans: freely assign or split buyers and quantities, and edit any member's wants, bought counts, item names, and prices without lockouts.
