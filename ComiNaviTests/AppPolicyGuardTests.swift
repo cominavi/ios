@@ -104,6 +104,7 @@ final class AppPolicyGuardTests: XCTestCase {
             dataByteCount: 481
         )
 
+        XCTAssertEqual(event.message?.formatted, "The X following import response was invalid at completion_decode.")
         let extra = try XCTUnwrap(event.extra)
         XCTAssertEqual(extra["coding_path"] as? String, "importedAt")
         XCTAssertEqual(extra["data_byte_count"] as? Int, 481)

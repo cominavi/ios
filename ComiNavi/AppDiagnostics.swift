@@ -144,15 +144,16 @@ enum AppDiagnostics {
         let stage = allowed.contains(stage) ? stage : "unknown"
         let eventName = eventName.map { ["message", "done", "error"].contains($0) ? $0 : "unknown" }
         let diagnostic = followingImportDiagnostic(for: error)
+        let description = "The X following import response was invalid at \(stage)."
         let capturedError = NSError(
             domain: "net.cominavi.following-import",
             code: 1,
             userInfo: [
-                NSLocalizedDescriptionKey:
-                    "The X following import response was invalid at \(stage).",
+                NSLocalizedDescriptionKey: description,
             ]
         )
         let event = Event(error: capturedError)
+        event.message = SentryMessage(formatted: description)
         event.logger = "following_import"
         event.transaction = "FollowingImport.importXFollowings"
         event.tags = [

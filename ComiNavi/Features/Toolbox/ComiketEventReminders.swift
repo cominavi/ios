@@ -587,6 +587,11 @@ final class ComiketReminderRefresher {
         Task { await store.refresh(comiketNo: edition.eventNumber) }
     }
 
+    func refreshLayerIfDue(store: EventLayerStore = .shared, now: Date = EventClock.now) {
+        guard isStarted, let edition = ComiketToolboxEdition.current(forEventNumber: nil, now: now) else { return }
+        Task { await store.refreshIfDue(comiketNo: edition.eventNumber) }
+    }
+
     /// The refresh that is running or ran last, for a test to wait for.
     func settle() async {
         await refresh?.value

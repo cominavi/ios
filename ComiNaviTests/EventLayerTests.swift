@@ -228,6 +228,37 @@ final class EventLayerTests: XCTestCase {
         XCTAssertEqual(store.layer(comiketNo: 109), bundled)
     }
 
+    func testRefreshIfDueSkipsNetworkWithinCooldownAndRetriesAfterFailure() async throws {
+        var currentNow = Date(timeIntervalSince1970: 1_798_500_000)
+        let served = try snapshot { $0["publishedAt"] = "2027-12-20T09:00:00+09:00" }
+        let transport = StubTransport([
+            .failure(URLError(.notConnectedToInternet)),
+            .response(200, served, etag: "\"sha256-a\""),
+            .response(304, Data(), etag: "\"sha256-a\""),
+        ])
+        let store = makeStore(transport, now: { currentNow })
+
+        let first = await store.refreshIfDue(comiketNo: 109)
+        XCTAssertEqual(first, .failed)
+        XCTAssertEqual(transport.requests.count, 1)
+
+        currentNow = currentNow.addingTimeInterval(10)
+        let second = await store.refreshIfDue(comiketNo: 109)
+        XCTAssertEqual(second, .updated)
+        XCTAssertEqual(transport.requests.count, 2)
+
+        currentNow = currentNow.addingTimeInterval(60)
+        let third = await store.refreshIfDue(comiketNo: 109)
+        XCTAssertNil(third)
+        XCTAssertEqual(transport.requests.count, 2)
+
+        currentNow = currentNow.addingTimeInterval(241)
+        let fourth = await store.refreshIfDue(comiketNo: 109)
+        XCTAssertEqual(fourth, .notModified)
+        XCTAssertEqual(transport.requests.count, 3)
+        XCTAssertEqual(transport.requests[2].value(forHTTPHeaderField: "If-None-Match"), "\"sha256-a\"")
+    }
+
     func testUnknownComiketKeepsNoLayer() async {
         let store = makeStore(StubTransport([.response(404, Data(#"{"code":"event_layer_not_found"}"#.utf8), etag: nil)]))
         let outcome = await store.refresh(comiketNo: 104)
@@ -867,10 +898,11 @@ final class EventLayerTests: XCTestCase {
         EventLayerFiles(cacheDirectory: cacheDirectory, bundle: .main)
     }
 
-    private func makeStore(_ transport: StubTransport) -> EventLayerStore {
+    private func makeStore(_ transport: StubTransport, now: @escaping () -> Date = { Date() }) -> EventLayerStore {
         EventLayerStore(
             fetcher: EventLayerFetcher(origin: URL(string: "https://cominavi.test")!, transport: transport.send),
-            files: files()
+            files: files(),
+            now: now
         )
     }
 
