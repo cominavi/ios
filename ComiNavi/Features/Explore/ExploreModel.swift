@@ -477,8 +477,9 @@ private enum ExploreSearchEngine {
             }
         }
 
+        let keywordsWithUTF8 = keywords.map { ($0, Array($0.utf8)) }
         var scoresByCircleID: [Int: Int] = [:]
-        scoresByCircleID.reserveCapacity(documents.count)
+        scoresByCircleID.reserveCapacity(min(documents.count, 256))
         for document in documents {
             guard !Task.isCancelled else { return nil }
 
@@ -498,10 +499,18 @@ private enum ExploreSearchEngine {
             }
 
             var keywordScore = keywords.isEmpty ? -1 : 0
-            for keyword in keywords {
-                if document.primaryText.contains(keyword) {
+            for (keyword, keywordUTF8) in keywordsWithUTF8 {
+                if JapaneseSearchNormalizer.containsNormalizedTerm(
+                    keyword,
+                    utf8: keywordUTF8,
+                    in: document.primaryText
+                ) {
                     keywordScore += 100
-                } else if document.ocrText.contains(keyword) {
+                } else if JapaneseSearchNormalizer.containsNormalizedTerm(
+                    keyword,
+                    utf8: keywordUTF8,
+                    in: document.ocrText
+                ) {
                     keywordScore += 1
                 } else {
                     keywordScore = -1

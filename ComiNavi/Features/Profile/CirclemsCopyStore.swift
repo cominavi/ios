@@ -55,15 +55,18 @@ final class CirclemsCopyStore {
     @ObservationIgnored private let userID: String
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let service: any ProfileAccountServicing
+    @ObservationIgnored private let retryDelay: Duration
 
     init(
         userID: String,
         defaults: UserDefaults = .standard,
-        service: any ProfileAccountServicing = AppData.profileAccountService
+        service: any ProfileAccountServicing = AppData.profileAccountService,
+        retryDelay: Duration = .seconds(1)
     ) {
         self.userID = userID
         self.defaults = defaults
         self.service = service
+        self.retryDelay = retryDelay
         isEnabled = defaults.bool(forKey: Self.enabledKey(userID))
         lastOutcome = defaults.data(forKey: Self.outcomeKey(userID))
             .flatMap { try? JSONDecoder().decode(Outcome.self, from: $0) }
@@ -83,16 +86,23 @@ final class CirclemsCopyStore {
     /// Copies now. Local favorite changes are sent to ComiNavi first, so
     /// Circle.ms receives this device's latest edits.
     func copy(dataSource: CirclemsDataSource) async {
-        guard !isCopying, let eventNumber = dataSource.loadedComiketNumber else { return }
+        guard let eventNumber = dataSource.loadedComiketNumber else { return }
+        await copy(eventNumber: eventNumber) {
+            try await dataSource.bookmarkSyncCoordinator?.sync()
+        }
+    }
+
+    func copy(
+        eventNumber: Int,
+        prepareLocalFavorites: () async throws -> Void = {}
+    ) async {
+        guard !isCopying else { return }
         isCopying = true
         defer { isCopying = false }
         do {
-            try await dataSource.bookmarkSyncCoordinator?.sync()
+            try await prepareLocalFavorites()
             let changesSent = Date()
-            let result = try await service.syncCirclemsFavorites(
-                eventNumber: eventNumber,
-                accountID: userID
-            )
+            let result = try await syncFavoritesWithRetry(eventNumber: eventNumber)
             guard result.eventNumber == eventNumber else {
                 throw CominaviServiceError.invalidResponse
             }
@@ -118,6 +128,31 @@ final class CirclemsCopyStore {
                 reason: reason
             ))
         }
+    }
+
+    private func syncFavoritesWithRetry(eventNumber: Int) async throws -> CirclemsFavoriteSyncResult {
+        do {
+            return try await service.syncCirclemsFavorites(
+                eventNumber: eventNumber,
+                accountID: userID
+            )
+        } catch {
+            guard Self.isTransientSyncFailure(error), !Task.isCancelled else {
+                throw error
+            }
+            try await Task.sleep(for: retryDelay)
+            return try await service.syncCirclemsFavorites(
+                eventNumber: eventNumber,
+                accountID: userID
+            )
+        }
+    }
+
+    static func isTransientSyncFailure(_ error: Error) -> Bool {
+        if case CominaviServiceError.server(_, _, let status) = error {
+            return (502...504).contains(status)
+        }
+        return false
     }
 
     /// Copies when automatic copying is on and the last attempt is old enough.

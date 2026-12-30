@@ -112,6 +112,130 @@ final class MapCatalogSearchTests: XCTestCase {
             ["first_artist", "second"]
         )
         XCTAssertEqual(JapaneseSearchNormalizer.normalizedTerms(in: "@"), ["@"])
+
+        let normalizedTitle = JapaneseSearchNormalizer.normalize("東方〜紅魔郷〜 アリス")
+        for term in ["東方～紅魔郷～", "ありす", "ｱﾘｽ"] {
+            let normalizedTerm = JapaneseSearchNormalizer.normalize(term)
+            XCTAssertTrue(
+                JapaneseSearchNormalizer.containsNormalizedTerm(
+                    normalizedTerm,
+                    utf8: Array(normalizedTerm.utf8),
+                    in: normalizedTitle
+                ),
+                "Expected match for \(term)"
+            )
+        }
+        let missing = JapaneseSearchNormalizer.normalize("妖々夢")
+        XCTAssertFalse(
+            JapaneseSearchNormalizer.containsNormalizedTerm(
+                missing,
+                utf8: Array(missing.utf8),
+                in: normalizedTitle
+            )
+        )
+
+        let skinToneEmoji = JapaneseSearchNormalizer.normalize("👍🏽")
+        let baseEmoji = JapaneseSearchNormalizer.normalize("👍")
+        XCTAssertFalse(
+            JapaneseSearchNormalizer.containsNormalizedTerm(
+                baseEmoji,
+                utf8: Array(baseEmoji.utf8),
+                in: skinToneEmoji
+            )
+        )
+    }
+
+    func testMapSearchFindsXHandlesFromCircleExtendAndCircleURL() async throws {
+        let database = try DatabaseQueue()
+        try await database.write { database in
+            try database.create(table: "ComiketCircleWC") { table in
+                table.column("id", .integer).primaryKey()
+                table.column("day", .integer).notNull()
+                table.column("blockId", .integer).notNull()
+                table.column("spaceNo", .integer).notNull()
+                table.column("spaceNoSub", .integer).notNull()
+                table.column("circleName", .text)
+                table.column("circleKana", .text)
+                table.column("penName", .text)
+                table.column("description", .text)
+                table.column("url", .text)
+            }
+            try database.create(table: "ComiketCircleExtend") { table in
+                table.column("id", .integer).primaryKey()
+                table.column("WCId", .integer).notNull()
+                table.column("twitterURL", .text)
+            }
+            try database.create(table: "ComiketLayoutWC") { table in
+                table.column("blockId", .integer).notNull()
+                table.column("spaceNo", .integer).notNull()
+                table.column("mapId", .integer).notNull()
+                table.column("xpos2", .integer).notNull()
+                table.column("ypos2", .integer).notNull()
+            }
+            try database.create(table: "ComiketInfoWC") { table in
+                table.column("map2SizeW", .integer).notNull()
+                table.column("map2SizeH", .integer).notNull()
+            }
+            try database.execute(
+                sql: "INSERT INTO ComiketInfoWC(map2SizeW, map2SizeH) VALUES (40, 40)"
+            )
+            try database.execute(
+                sql: """
+                    INSERT INTO ComiketLayoutWC(blockId, spaceNo, mapId, xpos2, ypos2)
+                    VALUES (10, 1, 1, 100, 200),
+                           (10, 2, 1, 140, 200),
+                           (10, 3, 1, 180, 200),
+                           (10, 4, 1, 220, 200)
+                    """
+            )
+            try database.execute(
+                sql: """
+                    INSERT INTO ComiketCircleWC(
+                        id, day, blockId, spaceNo, spaceNoSub,
+                        circleName, circleKana, penName, description, url
+                    ) VALUES
+                        (1, 1, 10, 1, 0, 'Circle One', 'サークルワン', 'One', 'Desc', NULL),
+                        (2, 1, 10, 2, 0, 'Circle Two', 'サークルツー', 'Two', 'Desc', NULL),
+                        (3, 1, 10, 3, 0, 'Circle Three', 'サークルスリー', 'Three', 'Desc', 'https://twitter.com/Sub_Creator'),
+                        (4, 1, 10, 4, 0, 'Circle Four', 'サークルフォー', 'Four', 'Desc', 'https://example.com/NotXHandle')
+                    """
+            )
+            try database.execute(
+                sql: """
+                    INSERT INTO ComiketCircleExtend(id, WCId, twitterURL) VALUES
+                        (1, 1001, 'https://x.com/Miku_Draw?s=20'),
+                        (2, 1002, 'ab')
+                    """
+            )
+        }
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("map-catalog-xhandle-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let index = try MapCatalogIndex(
+            sourceDatabase: database,
+            cacheDatabasePath: directory.appendingPathComponent("index.sqlite").path,
+            catalogDigest: "xhandle-search-fixture"
+        )
+        let catalogs: [(String, SQLiteMapCatalog)] = [
+            ("fallback", SQLiteMapCatalog(mainDatabase: database, imageDatabase: database)),
+            ("indexed", SQLiteMapCatalog(mainDatabase: database, imageDatabase: database, index: index)),
+        ]
+
+        for (label, catalog) in catalogs {
+            let mikuAt = try await catalog.search(day: 1, query: "@Miku_Draw")
+            XCTAssertEqual(mikuAt.map(\.id), [1], "\(label) failed for @Miku_Draw")
+            let mikuBare = try await catalog.search(day: 1, query: "miku_draw")
+            XCTAssertEqual(mikuBare.map(\.id), [1], "\(label) failed for miku_draw")
+            let shortHandle = try await catalog.search(day: 1, query: "@ab")
+            XCTAssertEqual(shortHandle.map(\.id), [2], "\(label) failed for @ab")
+            let subCreator = try await catalog.search(day: 1, query: "@sub_creator")
+            XCTAssertEqual(subCreator.map(\.id), [3], "\(label) failed for @sub_creator")
+            let notX = try await catalog.search(day: 1, query: "@NotXHandle")
+            XCTAssertTrue(notX.isEmpty, "\(label) unexpectedly matched non-X URL")
+        }
     }
 
     func testBookmarkLocationsRetainExactHallWithinCombinedMap() async throws {

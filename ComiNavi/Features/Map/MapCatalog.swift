@@ -698,6 +698,30 @@ struct SQLiteMapCatalog: MapCatalog {
         }
 
         return try await mainDatabase.read { database in
+            let circleColumns = Set(try database.columns(in: "ComiketCircleWC").map { $0.name.lowercased() })
+            let urlProjection = circleColumns.contains("url") ? "circle.url" : "NULL AS url"
+            var twitterURLsByCircleID: [Int: [String]] = [:]
+            if try database.tableExists("ComiketCircleExtend") {
+                let extendColumns = Set(try database.columns(in: "ComiketCircleExtend").map { $0.name.lowercased() })
+                if extendColumns.contains("id"), extendColumns.contains("twitterurl") {
+                    let extendRows = try Row.fetchAll(
+                        database,
+                        sql: """
+                            SELECT ext.id, ext.twitterURL
+                            FROM ComiketCircleExtend ext
+                            JOIN ComiketCircleWC circle ON circle.id = ext.id
+                            WHERE circle.day = ? AND ext.twitterURL IS NOT NULL AND ext.twitterURL != ''
+                            """,
+                        arguments: [day]
+                    )
+                    for extendRow in extendRows {
+                        if let id: Int = extendRow["id"], let twitterURL: String = extendRow["twitterURL"] {
+                            twitterURLsByCircleID[id, default: []].append(twitterURL)
+                        }
+                    }
+                }
+            }
+
             let rows = try Row.fetchCursor(
                 database,
                 sql: """
@@ -709,7 +733,8 @@ struct SQLiteMapCatalog: MapCatalog {
                            circle.circleName,
                            circle.circleKana,
                            circle.penName,
-                           circle.description
+                           circle.description,
+                           \(urlProjection)
                     FROM ComiketCircleWC circle
                     JOIN ComiketLayoutWC layout
                       ON layout.blockId = circle.blockId
@@ -732,6 +757,11 @@ struct SQLiteMapCatalog: MapCatalog {
                 }
                 let circleName: String = row["circleName"] ?? ""
                 let penName: String = row["penName"] ?? ""
+                let circleURL: String? = row["url"]
+                let xHandles = CircleExternalLinkNormalizer.searchableXHandles(
+                    twitterURLs: twitterURLsByCircleID[id] ?? [],
+                    circleURLs: [circleURL]
+                )
                 guard JapaneseSearchNormalizer.containsAll(
                     terms,
                     in: [
@@ -739,7 +769,7 @@ struct SQLiteMapCatalog: MapCatalog {
                         row["circleKana"] ?? "",
                         penName,
                         row["description"] ?? "",
-                    ]
+                    ] + xHandles
                 ) else {
                     continue
                 }

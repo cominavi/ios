@@ -117,4 +117,12 @@ final class CircleExternalLinkNormalizerTests: XCTestCase {
             "at_handle"
         )
     }
+
+    func testSearchableXHandlesDeduplicatesCaseInsensitivelyAndRespectsBareHandlePolicy() {
+        let handles = CircleExternalLinkNormalizer.searchableXHandles(
+            twitterURLs: ["https://x.com/Miku_Draw?s=20", "bare_ext", nil],
+            circleURLs: ["https://twitter.com/miku_draw", "bare_url", "https://example.com/nope", "@at_url"]
+        )
+        XCTAssertEqual(handles, ["Miku_Draw", "bare_ext", "at_url"])
+    }
 }

@@ -292,6 +292,29 @@ enum CircleExternalLinkNormalizer {
         return normalizedXHandle(String(value[handleRange]))
     }
 
+    /// Extracts deduplicated searchable X handles from extension `twitterURL`
+    /// values (allowing bare handles) and circle `url` values (URLs or `@handle` only).
+    static func searchableXHandles(
+        twitterURLs: [String?],
+        circleURLs: [String?]
+    ) -> [String] {
+        var seen: Set<String> = []
+        var handles: [String] = []
+        for raw in twitterURLs {
+            if let handle = searchableXHandle(from: raw, allowsBareHandle: true),
+               seen.insert(handle.lowercased()).inserted {
+                handles.append(handle)
+            }
+        }
+        for raw in circleURLs {
+            if let handle = searchableXHandle(from: raw, allowsBareHandle: false),
+               seen.insert(handle.lowercased()).inserted {
+                handles.append(handle)
+            }
+        }
+        return handles
+    }
+
     /// Extracts a bare X handle quickly without regex or `NSDataDetector`, for
     /// building search documents across the full catalog.
     static func searchableXHandle(
