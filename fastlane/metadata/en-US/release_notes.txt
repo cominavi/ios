@@ -1,3 +1,5 @@
+- Search: faster keyword search in Explore on large catalogs, and improved @handle matching in Map search.
+- Favorites: automatically retries copying favorites once if a temporary connection error occurs.
 - Explore: faster day switching and filter updates on large catalogs without brief UI freezes.
 - Map: smoother startup when opening the map before using GPS location.
 - Search: find circles in Explore and Map using booth addresses with hall numbers (such as East 4 ア-12b), @handles, or wave-dash titles.
