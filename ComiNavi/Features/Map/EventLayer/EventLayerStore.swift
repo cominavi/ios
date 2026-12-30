@@ -24,7 +24,26 @@ struct EventLayerFetcher: Sendable {
     }
 
     let origin: URL
+    let retryDelay: Duration
     let transport: Transport
+
+    init(
+        origin: URL,
+        retryDelay: Duration = .milliseconds(750),
+        transport: @escaping Transport
+    ) {
+        self.origin = origin
+        self.retryDelay = retryDelay
+        self.transport = transport
+    }
+
+    static func isTransientStatus(_ status: Int) -> Bool {
+        (500...504).contains(status) && status != 501
+    }
+
+    static func isTransientTransportError(_ error: Error) -> Bool {
+        (error as? URLError)?.code == .networkConnectionLost
+    }
 
     static func request(origin: URL, comiketNo: Int, etag: String?) -> URLRequest {
         var request = URLRequest(
@@ -41,7 +60,24 @@ struct EventLayerFetcher: Sendable {
 
     func fetch(comiketNo: Int, etag: String?) async throws -> Result {
         let request = Self.request(origin: origin, comiketNo: comiketNo, etag: etag)
-        let (data, response) = try await APIObservation.send(request, transport: transport)
+        let first: (Data, URLResponse)?
+        do {
+            first = try await APIObservation.send(request, retryCount: 0, transport: transport)
+        } catch {
+            guard Self.isTransientTransportError(error), !Task.isCancelled else {
+                throw error
+            }
+            first = nil
+        }
+        let (data, response): (Data, URLResponse)
+        if let first, !Self.isTransientStatus((first.1 as? HTTPURLResponse)?.statusCode ?? 0) {
+            (data, response) = first
+        } else {
+            try Task.checkCancellation()
+            try await Task.sleep(for: retryDelay)
+            try Task.checkCancellation()
+            (data, response) = try await APIObservation.send(request, retryCount: 1, transport: transport)
+        }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         switch status {
         case 200:

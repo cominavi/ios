@@ -266,6 +266,99 @@ final class EventLayerTests: XCTestCase {
         XCTAssertNil(store.layer(comiketNo: 104))
     }
 
+    func testFetcherRetriesTransientServerErrorsAndConnectionLossOnce() async throws {
+        let served = try snapshot { $0["publishedAt"] = "2027-12-20T09:00:00+09:00" }
+
+        let badGatewayTransport = StubTransport([
+            .response(502, Data("bad gateway".utf8), etag: nil),
+            .response(200, served, etag: "\"ok\""),
+        ])
+        let badGatewayFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: badGatewayTransport.send
+        )
+        let firstResult = try await badGatewayFetcher.fetch(comiketNo: 109, etag: nil)
+        XCTAssertEqual(firstResult, .modified(served, etag: "\"ok\""))
+        XCTAssertEqual(badGatewayTransport.requests.count, 2)
+
+        let lostTransport = StubTransport([
+            .failure(URLError(.networkConnectionLost)),
+            .response(200, served, etag: "\"ok2\""),
+        ])
+        let lostFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: lostTransport.send
+        )
+        let secondResult = try await lostFetcher.fetch(comiketNo: 109, etag: nil)
+        XCTAssertEqual(secondResult, .modified(served, etag: "\"ok2\""))
+        XCTAssertEqual(lostTransport.requests.count, 2)
+
+        let offlineTransport = StubTransport([
+            .failure(URLError(.notConnectedToInternet)),
+        ])
+        let offlineFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: offlineTransport.send
+        )
+        do {
+            _ = try await offlineFetcher.fetch(comiketNo: 109, etag: nil)
+            XCTFail("Expected offline error")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .notConnectedToInternet)
+        }
+        XCTAssertEqual(offlineTransport.requests.count, 1)
+
+        let notFoundTransport = StubTransport([
+            .response(404, Data(), etag: nil),
+        ])
+        let notFoundFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: notFoundTransport.send
+        )
+        let notFoundResult = try await notFoundFetcher.fetch(comiketNo: 109, etag: nil)
+        XCTAssertEqual(notFoundResult, .notFound)
+        XCTAssertEqual(notFoundTransport.requests.count, 1)
+
+        // Ensure a 502 followed by connection loss stops at 2 requests (no double retry).
+        let mixedTransport = StubTransport([
+            .response(502, Data("bad gateway".utf8), etag: nil),
+            .failure(URLError(.networkConnectionLost)),
+        ])
+        let mixedFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: mixedTransport.send
+        )
+        do {
+            _ = try await mixedFetcher.fetch(comiketNo: 109, etag: nil)
+            XCTFail("Expected second attempt connection loss to throw")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .networkConnectionLost)
+        }
+        XCTAssertEqual(mixedTransport.requests.count, 2)
+
+        // 501 Not Implemented must not be retried.
+        let notImplementedTransport = StubTransport([
+            .response(501, Data(), etag: nil),
+        ])
+        let notImplementedFetcher = EventLayerFetcher(
+            origin: URL(string: "https://cominavi.test")!,
+            retryDelay: .zero,
+            transport: notImplementedTransport.send
+        )
+        do {
+            _ = try await notImplementedFetcher.fetch(comiketNo: 109, etag: nil)
+            XCTFail("Expected 501 to throw")
+        } catch let error as EventLayerFetcher.UnexpectedStatus {
+            XCTAssertEqual(error.status, 501)
+        }
+        XCTAssertEqual(notImplementedTransport.requests.count, 1)
+    }
+
     // MARK: Time windows
 
     func testFilterTimeIsJapanTimeOnlyOnTheSelectedEventDay() throws {

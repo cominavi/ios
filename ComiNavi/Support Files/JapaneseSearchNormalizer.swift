@@ -2,16 +2,76 @@ import Darwin
 import Foundation
 
 enum JapaneseSearchNormalizer {
+    private static let japaneseLocale = Locale(identifier: "ja_JP")
+
     static func normalize(_ value: String) -> String {
-        let folded = value
-            .precomposedStringWithCompatibilityMapping
-            .replacingOccurrences(of: "\u{301C}", with: "~")
-            .folding(
-                options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
-                locale: Locale(identifier: "ja_JP")
-            )
-        let katakana = folded.applyingTransform(.hiraganaToKatakana, reverse: false) ?? folded
-        return katakana.precomposedStringWithCanonicalMapping
+        if value.isEmpty { return "" }
+        if let ascii = asciiFoldIfPureASCII(value) {
+            return ascii
+        }
+        var folded = value.precomposedStringWithCompatibilityMapping
+        if folded.utf8.contains(0xE3), folded.contains("\u{301C}") {
+            folded = folded.replacingOccurrences(of: "\u{301C}", with: "~")
+        }
+        folded = folded.folding(
+            options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+            locale: japaneseLocale
+        )
+        let needsHiraganaMapping = folded.unicodeScalars.contains { scalar in
+            let v = scalar.value
+            return (0x3041...0x3094).contains(v) || (0x309D...0x309E).contains(v)
+        }
+        guard needsHiraganaMapping else {
+            return folded.precomposedStringWithCanonicalMapping
+        }
+        var scalars = String.UnicodeScalarView()
+        scalars.reserveCapacity(folded.unicodeScalars.count)
+        for scalar in folded.unicodeScalars {
+            let v = scalar.value
+            if (0x3041...0x3094).contains(v) || (0x309D...0x309E).contains(v),
+               let katakana = UnicodeScalar(v + 0x60)
+            {
+                scalars.append(katakana)
+            } else {
+                scalars.append(scalar)
+            }
+        }
+        return String(scalars).precomposedStringWithCanonicalMapping
+    }
+
+    private static func asciiFoldIfPureASCII(_ value: String) -> String? {
+        var hasUpper = false
+        let contiguousIsASCII = value.utf8.withContiguousStorageIfAvailable { buffer -> Bool in
+            for byte in buffer {
+                if byte >= 0x80 { return false }
+                if byte >= 0x41 && byte <= 0x5A { hasUpper = true }
+            }
+            return true
+        }
+        let isASCII: Bool
+        if let contiguousIsASCII {
+            isASCII = contiguousIsASCII
+        } else {
+            var ascii = true
+            for byte in value.utf8 {
+                if byte >= 0x80 {
+                    ascii = false
+                    break
+                }
+                if byte >= 0x41 && byte <= 0x5A { hasUpper = true }
+            }
+            isASCII = ascii
+        }
+        guard isASCII else { return nil }
+        guard hasUpper else { return value }
+        var bytes = Array(value.utf8)
+        for index in bytes.indices {
+            let byte = bytes[index]
+            if byte >= 0x41 && byte <= 0x5A {
+                bytes[index] = byte + 32
+            }
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     static func containsNormalizedTerm(
