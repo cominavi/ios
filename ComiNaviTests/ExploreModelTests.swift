@@ -1548,7 +1548,9 @@ final class ExploreModelTests: XCTestCase {
     }
 
     func testMultiCoreExploreIndexBuildAndSearchPreservesOrderAndMatches() async throws {
-        var largeCatalog: [ExploreCircle] = (1...2_500).map { id in
+        // 4,100 circles exercises both concurrent index build (>= 2,048) and
+        // concurrent search scoring (>= 4,096).
+        var largeCatalog: [ExploreCircle] = (1...4_100).map { id in
             makeExploreCircle(
                 id: id,
                 day: 1,
@@ -1587,7 +1589,7 @@ final class ExploreModelTests: XCTestCase {
 
         let model = ExploreModel(circles: largeCatalog, selectedDay: 1)
         await model.load()
-        XCTAssertEqual(model.visibleCircles.map(\.id), Array(1...2_500))
+        XCTAssertEqual(model.visibleCircles.map(\.id), Array(1...4_100))
 
         model.searchQuery = "東地区 “ア”ブロック－12a"
         await model.waitForSearch()

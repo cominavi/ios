@@ -86,16 +86,21 @@ final class CominaviServiceClientTests: XCTestCase {
 
     func testTransientReadErrorsRetryOnceForCatalogsAndProfile() async throws {
         actor SequenceTransport {
-            private var items: [(Int, Data)]
+            private var items: [Result<(Int, Data), Error>]
             private(set) var paths: [String] = []
 
             init(_ items: [(Int, Data)]) {
-                self.items = items
+                self.items = items.map { .success($0) }
+            }
+
+            init(results: [Result<(Int, Data), Error>]) {
+                self.items = results
             }
 
             func respond(for request: URLRequest) throws -> (Data, URLResponse) {
                 paths.append(request.url?.path ?? "")
-                let (status, body) = items.removeFirst()
+                let item = items.removeFirst()
+                let (status, body) = try item.get()
                 let response = HTTPURLResponse(
                     url: request.url!,
                     statusCode: status,
@@ -170,7 +175,38 @@ final class CominaviServiceClientTests: XCTestCase {
         let doubleFailPaths = await doubleFailTransport.paths
         XCTAssertEqual(doubleFailPaths, ["/api/v2/catalogs", "/api/v2/catalogs"])
 
-        _ = manifestData
+        let manifestTransport = SequenceTransport(results: [
+            .failure(URLError(.networkConnectionLost)),
+            .success((200, manifestData)),
+        ])
+        let manifestClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await manifestTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        let manifest = try await manifestClient.catalog(comiketNo: 108)
+        let manifestPaths = await manifestTransport.paths
+        XCTAssertEqual(manifest.comiketNo, 108)
+        XCTAssertEqual(manifestPaths, ["/api/v2/catalogs/108", "/api/v2/catalogs/108"])
+
+        let notImplementedTransport = SequenceTransport([
+            (501, Data(#"{"error":"not_implemented","message":"Not implemented"}"#.utf8)),
+        ])
+        let notImplementedClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await notImplementedTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await notImplementedClient.catalogs()
+            XCTFail("Expected 501 to throw without retry")
+        } catch CominaviServiceError.server(_, _, let status) {
+            XCTAssertEqual(status, 501)
+        }
+        let notImplementedPaths = await notImplementedTransport.paths
+        XCTAssertEqual(notImplementedPaths, ["/api/v2/catalogs"])
     }
 
     func testSynchronizesFavoritesAndReadsPublicRealtimeSnapshot() async throws {

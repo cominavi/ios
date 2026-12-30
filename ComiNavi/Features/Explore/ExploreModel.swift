@@ -2022,6 +2022,7 @@ final class ExploreModel {
     nonisolated private static func buildSearchDocuments(
         for circles: [ExploreCircle]
     ) async -> [ExploreSearchDocument]? {
+        guard !Task.isCancelled else { return nil }
         if circles.count < 2_048 {
             var documents: [ExploreSearchDocument] = []
             documents.reserveCapacity(circles.count)

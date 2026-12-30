@@ -60,21 +60,20 @@ struct EventLayerFetcher: Sendable {
 
     func fetch(comiketNo: Int, etag: String?) async throws -> Result {
         let request = Self.request(origin: origin, comiketNo: comiketNo, etag: etag)
-        let (data, response): (Data, URLResponse)
+        let first: (Data, URLResponse)?
         do {
-            let first = try await APIObservation.send(request, retryCount: 0, transport: transport)
-            let firstStatus = (first.1 as? HTTPURLResponse)?.statusCode ?? 0
-            if Self.isTransientStatus(firstStatus), !Task.isCancelled {
-                try await Task.sleep(for: retryDelay)
-                try Task.checkCancellation()
-                (data, response) = try await APIObservation.send(request, retryCount: 1, transport: transport)
-            } else {
-                (data, response) = first
-            }
+            first = try await APIObservation.send(request, retryCount: 0, transport: transport)
         } catch {
             guard Self.isTransientTransportError(error), !Task.isCancelled else {
                 throw error
             }
+            first = nil
+        }
+        let (data, response): (Data, URLResponse)
+        if let first, !Self.isTransientStatus((first.1 as? HTTPURLResponse)?.statusCode ?? 0) {
+            (data, response) = first
+        } else {
+            try Task.checkCancellation()
             try await Task.sleep(for: retryDelay)
             try Task.checkCancellation()
             (data, response) = try await APIObservation.send(request, retryCount: 1, transport: transport)

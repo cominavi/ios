@@ -316,6 +316,7 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
                 return nil
             }
             candidate.removeFirst()
+            consumeOptionalWeekday(from: &candidate)
             rest = candidate
             return day
         }
