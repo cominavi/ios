@@ -4,7 +4,7 @@ import GRDB
 actor MapCatalogIndex {
     private enum MetadataKey {
         static let catalogDigest = "catalogDigest"
-        static let searchFormatVersion = 3
+        static let searchFormatVersion = 4
     }
 
     private struct SourceCircle: Sendable {
@@ -22,6 +22,7 @@ actor MapCatalogIndex {
         let circleKana: String
         let penName: String
         let description: String
+        let xHandles: [String]
     }
 
     private let sourceDatabase: any DatabaseReader
@@ -239,7 +240,28 @@ actor MapCatalogIndex {
             guard storedDigest != catalogDigest else { return }
 
             let sourceCircles = try await sourceDatabase.read { database in
-                try Row.fetchAll(
+                let circleColumns = Set(try database.columns(in: "ComiketCircleWC").map { $0.name.lowercased() })
+                let urlProjection = circleColumns.contains("url") ? "circle.url" : "NULL AS url"
+                var twitterURLsByCircleID: [Int: [String]] = [:]
+                if try database.tableExists("ComiketCircleExtend") {
+                    let extendColumns = Set(try database.columns(in: "ComiketCircleExtend").map { $0.name.lowercased() })
+                    if extendColumns.contains("id"), extendColumns.contains("twitterurl") {
+                        let extendRows = try Row.fetchAll(
+                            database,
+                            sql: """
+                                SELECT id, twitterURL
+                                FROM ComiketCircleExtend
+                                WHERE twitterURL IS NOT NULL AND twitterURL != ''
+                                """
+                        )
+                        for extendRow in extendRows {
+                            if let id: Int = extendRow["id"], let twitterURL: String = extendRow["twitterURL"] {
+                                twitterURLsByCircleID[id, default: []].append(twitterURL)
+                            }
+                        }
+                    }
+                }
+                return try Row.fetchAll(
                     database,
                     sql: """
                         SELECT circle.id,
@@ -255,7 +277,8 @@ actor MapCatalogIndex {
                                circle.circleName,
                                circle.circleKana,
                                circle.penName,
-                               circle.description
+                               circle.description,
+                               \(urlProjection)
                         FROM ComiketCircleWC circle
                         JOIN ComiketLayoutWC layout
                           ON layout.blockId = circle.blockId
@@ -275,6 +298,11 @@ actor MapCatalogIndex {
                     else {
                         return nil
                     }
+                    let circleURL: String? = row["url"]
+                    let xHandles = CircleExternalLinkNormalizer.searchableXHandles(
+                        twitterURLs: twitterURLsByCircleID[circleID] ?? [],
+                        circleURLs: [circleURL]
+                    )
                     return SourceCircle(
                         circleID: circleID,
                         day: day,
@@ -289,7 +317,8 @@ actor MapCatalogIndex {
                         circleName: row["circleName"] ?? "",
                         circleKana: row["circleKana"] ?? "",
                         penName: row["penName"] ?? "",
-                        description: row["description"] ?? ""
+                        description: row["description"] ?? "",
+                        xHandles: xHandles
                     )
                 }
             }
@@ -347,7 +376,7 @@ actor MapCatalogIndex {
                             circle.circleKana,
                             circle.penName,
                             circle.description,
-                        ]),
+                        ] + circle.xHandles),
                     ])
                 }
                 try database.execute(

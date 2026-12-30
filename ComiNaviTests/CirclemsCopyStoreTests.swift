@@ -127,4 +127,95 @@ final class CirclemsCopyStoreTests: XCTestCase {
         let otherAccount = CirclemsCopyStore(userID: "b", defaults: defaults, service: LiveProfileAccountService())
         XCTAssertFalse(otherAccount.isEnabled)
     }
+
+    func testCopyRetriesOnceAfterTransient502() async throws {
+        let suite = "circlems-copy-retry-502-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let expected = CirclemsFavoriteSyncResult(
+            eventNumber: 109,
+            revision: 1,
+            favoriteCount: 3,
+            addedCount: 2,
+            updatedCount: 1,
+            unchangedCount: 0,
+            skippedMemoOnlyCount: 0
+        )
+        let service = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "circlems_favorite_sync_failed", message: "upstream 502", status: 502)),
+            .success(expected),
+        ])
+        let store = CirclemsCopyStore(userID: "a", defaults: defaults, service: service, retryDelay: .zero)
+        var prepareCallCount = 0
+
+        await store.copy(eventNumber: 109) {
+            prepareCallCount += 1
+        }
+
+        XCTAssertEqual(store.lastOutcome?.kind, .copied)
+        XCTAssertEqual(store.lastOutcome?.addedCount, 2)
+        XCTAssertEqual(store.lastOutcome?.updatedCount, 1)
+        XCTAssertEqual(service.syncCallCount, 2)
+        XCTAssertEqual(prepareCallCount, 1)
+    }
+
+    func testCopyStopsAfterSecondTransient503Failure() async throws {
+        let suite = "circlems-copy-retry-503-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let error = CominaviServiceError.server(code: "service_unavailable", message: "", status: 503)
+        let service = StubProfileAccountService(results: [.failure(error), .failure(error)])
+        let store = CirclemsCopyStore(userID: "a", defaults: defaults, service: service, retryDelay: .zero)
+
+        await store.copy(eventNumber: 109)
+
+        XCTAssertEqual(store.lastOutcome?.kind, .failed)
+        XCTAssertEqual(store.lastOutcome?.reason, .unavailable)
+        XCTAssertEqual(service.syncCallCount, 2)
+    }
+
+    func testCopyDoesNotRetryNonTransientErrors() async throws {
+        let suite = "circlems-copy-no-retry-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let reauth = CominaviServiceError.server(code: "circlems_reauthorization_required", message: "", status: 401)
+        let reauthService = StubProfileAccountService(results: [.failure(reauth)])
+        let reauthStore = CirclemsCopyStore(userID: "a", defaults: defaults, service: reauthService, retryDelay: .zero)
+        await reauthStore.copy(eventNumber: 109)
+        XCTAssertEqual(reauthStore.lastOutcome?.kind, .needsSignIn)
+        XCTAssertEqual(reauthService.syncCallCount, 1)
+
+        let missingCred = CominaviServiceError.server(code: "provider_credential_unavailable", message: "", status: 404)
+        let missingService = StubProfileAccountService(results: [.failure(missingCred)])
+        let missingStore = CirclemsCopyStore(userID: "b", defaults: defaults, service: missingService, retryDelay: .zero)
+        await missingStore.copy(eventNumber: 109)
+        XCTAssertEqual(missingStore.lastOutcome?.kind, .failed)
+        XCTAssertEqual(missingStore.lastOutcome?.reason, .circlemsConnection)
+        XCTAssertEqual(missingService.syncCallCount, 1)
+    }
+}
+
+private final class StubProfileAccountService: @unchecked Sendable, ProfileAccountServicing {
+    private var results: [Result<CirclemsFavoriteSyncResult, Error>]
+    private(set) var syncCallCount = 0
+
+    init(results: [Result<CirclemsFavoriteSyncResult, Error>]) {
+        self.results = results
+    }
+
+    func revokeSession() async throws {}
+    func deleteAccount() async throws {}
+    func disablePushDevice() async throws {}
+
+    func syncCirclemsFavorites(
+        eventNumber: Int,
+        accountID: String
+    ) async throws -> CirclemsFavoriteSyncResult {
+        syncCallCount += 1
+        let index = min(syncCallCount - 1, results.count - 1)
+        return try results[index].get()
+    }
 }

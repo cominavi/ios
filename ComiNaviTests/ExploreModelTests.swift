@@ -248,6 +248,49 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(model.visibleCircles.map(\.id), [2, 1])
     }
 
+    func testSearchPrefilterMatchesPrimaryAndOCRAndRespectsGraphemeBoundaries() async {
+        let emojiWithModifier = makeExploreCircle(
+            id: 1,
+            day: 1,
+            genreID: 10,
+            name: "Emoji Circle 👍🏽",
+            penName: "Modifier Artist",
+            description: "Original goods",
+            tags: []
+        )
+        let exactBaseEmoji = makeExploreCircle(
+            id: 2,
+            day: 1,
+            genreID: 10,
+            name: "Base Circle",
+            penName: "Base Artist",
+            description: "Plain emoji 👍 here",
+            tags: [],
+            enrichment: makeEnrichment(
+                postID: "ocr-prefilter",
+                handle: "base_artist",
+                text: "新刊",
+                ocrSearchText: "ﾎﾟｽﾀｰ限定",
+                date: Date(timeIntervalSince1970: 200),
+                postConfidence: .high,
+                placementConfidence: .high
+            )
+        )
+        let model = ExploreModel(
+            circles: [emojiWithModifier, exactBaseEmoji],
+            selectedDay: 1
+        )
+        await model.load()
+
+        model.searchQuery = "👍"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+
+        model.searchQuery = "ぽすたー"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [2])
+    }
+
     func testSearchMatchesSpaceCodesCaseSensitivelyAndHandlesAtHandles() async {
         let lowerBlock = makeExploreCircle(
             id: 1,
