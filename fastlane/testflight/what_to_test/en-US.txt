@@ -1,5 +1,8 @@
 What changed
 
+• Explore: faster initial loading and keyword search on large catalogs.
+• Search: paste booth addresses in full WebCatalog or X formats (such as 東地区 “ア”ブロック－12a or C109 3日目(木) 東7 A-23ab) in Explore and Map.
+• Reliability: automatically retries map event layer, catalog list, and profile refreshes once after a temporary server error.
 • Search: faster keyword search in Explore on large catalogs, and improved @handle matching in Map search.
 • Favorites: automatically retries copying favorites once if a temporary connection error occurs.
 • Explore: faster day switching and filter updates on large catalogs without brief UI freezes.
