@@ -750,6 +750,7 @@ actor CominaviServiceClient:
     private let authenticationFlowCanceller: AuthenticationFlowCanceller
     private let makeLogoutRequestID: LogoutRequestIDProvider
     private let makeAccountDeletionRequestID: LogoutRequestIDProvider
+    private let transientReadRetryDelay: Duration
     private var session: CominaviAuthenticationSession?
     private var pendingLogout: CominaviLogoutTransaction?
     private var pendingAccountDeletion: CominaviAccountDeletionTransaction?
@@ -818,7 +819,8 @@ actor CominaviServiceClient:
             try await AppData.clearPendingAuthenticationFlowsForLogout()
         },
         makeLogoutRequestID: @escaping LogoutRequestIDProvider = UUID.init,
-        makeAccountDeletionRequestID: @escaping LogoutRequestIDProvider = UUID.init
+        makeAccountDeletionRequestID: @escaping LogoutRequestIDProvider = UUID.init,
+        transientReadRetryDelay: Duration = .milliseconds(750)
     ) {
         self.baseURL = baseURL
         self.transport = transport
@@ -832,6 +834,7 @@ actor CominaviServiceClient:
         self.authenticationFlowCanceller = authenticationFlowCanceller
         self.makeLogoutRequestID = makeLogoutRequestID
         self.makeAccountDeletionRequestID = makeAccountDeletionRequestID
+        self.transientReadRetryDelay = transientReadRetryDelay
         let storedState = sessionStore.loadState()
         let loadedSession = storedState.requiresExplicitAuthentication
             ? nil
@@ -1515,7 +1518,9 @@ actor CominaviServiceClient:
         let output = try await generatedAuthorizedRequest(
             operation: { try await $0.listCatalogs(.init()) },
             isUnauthorized: { if case .unauthorized = $0 { true } else { false } },
-            validatesErrorResponses: true
+            validatesErrorResponses: true,
+            preservesRetryableStatus: true,
+            retriesTransientReadFailures: true
         )
         switch output {
         case .ok(let response):
@@ -1537,7 +1542,9 @@ actor CominaviServiceClient:
                 try await $0.getCatalogManifest(.init(path: .init(comiketNo: comiketNo)))
             },
             isUnauthorized: { if case .unauthorized = $0 { true } else { false } },
-            validatesErrorResponses: true
+            validatesErrorResponses: true,
+            preservesRetryableStatus: true,
+            retriesTransientReadFailures: true
         )
         switch output {
         case .ok(let response):
@@ -3083,7 +3090,9 @@ actor CominaviServiceClient:
         let output = try await generatedAuthorizedRequest(
             operation: { try await $0.getCurrentUserProfile(.init()) },
             isUnauthorized: { if case .unauthorized = $0 { true } else { false } },
-            validatesErrorResponses: true
+            validatesErrorResponses: true,
+            preservesRetryableStatus: true,
+            retriesTransientReadFailures: true
         )
         let profile: CominaviUserProfile
         switch output {
@@ -4029,6 +4038,13 @@ actor CominaviServiceClient:
             && value.allSatisfy(\.isHexDigit)
     }
 
+    nonisolated static func isTransientReadFailure(_ error: Error) -> Bool {
+        if case CominaviServiceError.server(_, _, let status) = error {
+            return (500...504).contains(status) && status != 501
+        }
+        return (error as? URLError)?.code == .networkConnectionLost
+    }
+
     /// Sends the request for one account: `accountID`, or else the account
     /// that is signed in at the start. A different account can sign in while
     /// the first attempt runs, and the second one would then use its session.
@@ -4037,17 +4053,41 @@ actor CominaviServiceClient:
         operation: @escaping @Sendable (Client) async throws -> Output,
         isUnauthorized: @escaping @Sendable (Output) -> Bool,
         validatesErrorResponses: Bool = false,
+        preservesRetryableStatus: Bool = false,
+        retriesTransientReadFailures: Bool = false,
         timeoutInterval: TimeInterval = 30
     ) async throws -> Output {
         var currentSession = try await serviceSession()
         let accountID = accountID ?? currentSession.user?.id ?? boundPublicUserID
         try requireAccount(accountID, of: currentSession)
-        var output = try await performGeneratedOperation {
-            try await operation(generatedClient(
-                accessToken: currentSession.accessToken,
-                validatesErrorResponses: validatesErrorResponses,
-                timeoutInterval: timeoutInterval
-            ))
+        var output: Output
+        do {
+            output = try await performGeneratedOperation {
+                try await operation(generatedClient(
+                    accessToken: currentSession.accessToken,
+                    validatesErrorResponses: validatesErrorResponses,
+                    preservesRetryableStatus: preservesRetryableStatus,
+                    timeoutInterval: timeoutInterval
+                ))
+            }
+        } catch {
+            guard retriesTransientReadFailures,
+                  Self.isTransientReadFailure(error),
+                  !Task.isCancelled
+            else { throw error }
+            try await Task.sleep(for: transientReadRetryDelay)
+            try Task.checkCancellation()
+            currentSession = try await serviceSession()
+            try requireAccount(accountID, of: currentSession)
+            output = try await performGeneratedOperation {
+                try await operation(generatedClient(
+                    retry: true,
+                    accessToken: currentSession.accessToken,
+                    validatesErrorResponses: validatesErrorResponses,
+                    preservesRetryableStatus: preservesRetryableStatus,
+                    timeoutInterval: timeoutInterval
+                ))
+            }
         }
         if isUnauthorized(output) {
             currentSession = try await serviceSession(
@@ -4060,6 +4100,7 @@ actor CominaviServiceClient:
                     retry: true,
                     accessToken: currentSession.accessToken,
                     validatesErrorResponses: validatesErrorResponses,
+                    preservesRetryableStatus: preservesRetryableStatus,
                     timeoutInterval: timeoutInterval
                 ))
             }

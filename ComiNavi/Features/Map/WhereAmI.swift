@@ -156,9 +156,36 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
     let subspace: Int?
 
     static func parse(_ query: String) -> Self? {
-        var rest = Substring(normalized(query))
+        let rest = Substring(normalized(query))
         guard !rest.isEmpty else { return nil }
 
+        if let direct = parseBody(rest) {
+            return direct
+        }
+        return parseAfterEventPrefix(rest)
+    }
+
+    private static func parseAfterEventPrefix(_ rest: Substring) -> Self? {
+        let prefixes = ["コミックマーケット", "コミケ", "c"] // l10n-allow-cjk
+        let lowered = rest.lowercased()
+        for prefix in prefixes where lowered.hasPrefix(prefix) {
+            let afterPrefix = rest.dropFirst(prefix.count)
+            let digits = afterPrefix.prefix(while: { $0.isASCII && $0.isNumber })
+            guard digits.count >= 2 else { continue }
+            // Try longest event number first, while allowing an adjacent day
+            // digit after whitespace stripping (e.g. "C109 3日目" -> "C1093日目").
+            for length in stride(from: min(digits.count, 4), through: 2, by: -1) {
+                let candidate = afterPrefix.dropFirst(length)
+                if let parsed = parseBody(candidate) {
+                    return parsed
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func parseBody(_ value: Substring) -> Self? {
+        var rest = value
         let day = consumeDay(from: &rest)
         var afterDirection = rest
         if let direction = consumeDirection(from: &afterDirection) {
@@ -183,12 +210,35 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
         guard let first = rest.first, let block = blockCharacter(first) else { return nil }
         rest.removeFirst()
 
+        if rest.hasPrefix("ブロック") { // l10n-allow-cjk
+            rest.removeFirst(4)
+        } else if rest.lowercased().hasPrefix("block"),
+            let next = rest.dropFirst(5).first,
+            next.isASCII,
+            next.isNumber
+        {
+            rest.removeFirst(5)
+        }
+
         let digits = rest.prefix(while: { $0.isASCII && $0.isNumber })
         guard (1...2).contains(digits.count), let spaceNumber = Int(digits), spaceNumber > 0
         else {
             return nil
         }
         rest.removeFirst(digits.count)
+
+        let resolvedDirection: BigSightVenue.Direction?
+        switch consumeTrailingParenthesizedHall(from: &rest) {
+        case .invalid:
+            return nil
+        case .none:
+            resolvedDirection = direction
+        case .parsed(let parenDirection):
+            if let direction, direction != parenDirection {
+                return nil
+            }
+            resolvedDirection = direction ?? parenDirection
+        }
 
         let subspace: Int?
         switch rest.lowercased() {
@@ -201,11 +251,34 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
 
         return Self(
             day: day,
-            direction: direction,
+            direction: resolvedDirection,
             blockName: block,
             spaceNumber: spaceNumber,
             subspace: subspace
         )
+    }
+
+    private enum TrailingHallResult {
+        case none
+        case parsed(BigSightVenue.Direction)
+        case invalid
+    }
+
+    private static func consumeTrailingParenthesizedHall(from rest: inout Substring) -> TrailingHallResult {
+        guard rest.hasSuffix(")"), let openIndex = rest.lastIndex(of: "(") else {
+            return .none
+        }
+        let closeIndex = rest.index(before: rest.endIndex)
+        var inside = rest[rest.index(after: openIndex)..<closeIndex]
+        guard let parenDirection = consumeDirection(from: &inside) else {
+            return .invalid
+        }
+        consumeHall(from: &inside)
+        guard inside.isEmpty else {
+            return .invalid
+        }
+        rest = rest[..<openIndex]
+        return .parsed(parenDirection)
     }
 
     /// Whether a catalog block name is the block this query names. Block
@@ -237,10 +310,25 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
     }
 
     private static func consumeDay(from rest: inout Substring) -> Int? {
+        if rest.hasPrefix("(") {
+            var candidate = rest.dropFirst()
+            guard let day = consumeBareDay(from: &candidate), candidate.hasPrefix(")") else {
+                return nil
+            }
+            candidate.removeFirst()
+            rest = candidate
+            return day
+        }
+        guard let day = consumeBareDay(from: &rest) else { return nil }
+        consumeOptionalWeekday(from: &rest)
+        return day
+    }
+
+    private static func consumeBareDay(from rest: inout Substring) -> Int? {
         if let digit = rest.first, digit.isASCII, let day = digit.wholeNumberValue, day > 0,
-            rest.dropFirst().hasPrefix("日目")
+            rest.dropFirst().hasPrefix("日目") // l10n-allow-cjk
         {
-            rest.removeFirst(1 + "日目".count)
+            rest.removeFirst(1 + "日目".count) // l10n-allow-cjk
             return day
         }
         if rest.lowercased().hasPrefix("day"),
@@ -255,9 +343,23 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
         return nil
     }
 
+    private static func consumeOptionalWeekday(from rest: inout Substring) {
+        guard rest.hasPrefix("("), let closeIndex = rest.firstIndex(of: ")") else { return }
+        let inside = rest[rest.index(after: rest.startIndex)..<closeIndex]
+        let jaWeekdays = ["月", "火", "水", "木", "金", "土", "日"] // l10n-allow-cjk
+        let enWeekdays = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        let isJapaneseWeekday = jaWeekdays.contains { day in
+            inside == day || inside == "\(day)曜" || inside == "\(day)曜日" // l10n-allow-cjk
+        }
+        let isEnglishWeekday = enWeekdays.contains(inside.lowercased())
+        if isJapaneseWeekday || isEnglishWeekday {
+            rest = rest[rest.index(after: closeIndex)...]
+        }
+    }
+
     private static func consumeDirection(from rest: inout Substring) -> BigSightVenue.Direction? {
         let prefixes: [(String, BigSightVenue.Direction)] = [
-            ("東", .east), ("西", .west), ("南", .south),
+            ("東", .east), ("西", .west), ("南", .south), // l10n-allow-cjk
             ("east", .east), ("west", .west), ("south", .south),
         ]
         let lowered = rest.lowercased()
@@ -265,6 +367,9 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
             // Only whole English words count, so the block letter in a code
             // such as "E12" or "S03a" is never read as a direction.
             rest.removeFirst(prefix.count)
+            if rest.hasPrefix("地区") { // l10n-allow-cjk
+                rest.removeFirst(2)
+            }
             return direction
         }
         return nil
@@ -291,7 +396,7 @@ struct ComiketSpaceCodeQuery: Equatable, Sendable {
 
     private static func normalized(_ query: String) -> String {
         foldingFullWidthASCII(query).filter { character in
-            !character.isWhitespace && !"-‐–—―−・·_".contains(character)
+            !character.isWhitespace && !"-‐–—―−・·_\"'“”‘’「」『』".contains(character)
         }
     }
 

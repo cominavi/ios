@@ -84,6 +84,95 @@ final class CominaviServiceClientTests: XCTestCase {
         ])
     }
 
+    func testTransientReadErrorsRetryOnceForCatalogsAndProfile() async throws {
+        actor SequenceTransport {
+            private var items: [(Int, Data)]
+            private(set) var paths: [String] = []
+
+            init(_ items: [(Int, Data)]) {
+                self.items = items
+            }
+
+            func respond(for request: URLRequest) throws -> (Data, URLResponse) {
+                paths.append(request.url?.path ?? "")
+                let (status, body) = items.removeFirst()
+                let response = HTTPURLResponse(
+                    url: request.url!,
+                    statusCode: status,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: status == 502
+                        ? ["Content-Type": "text/html"]
+                        : ["Content-Type": "application/json"]
+                )!
+                return (body, response)
+            }
+        }
+
+        let catalogFixture = try fixtureObject(named: "sanitized-catalog-v1")
+        let listData = try jsonData(catalogFixture["catalogList"])
+        let manifestData = try jsonData(catalogFixture["catalogVersion"])
+        let profileData = try fixtureData(named: "profile-v1")
+        let d1Error = Data(#"{"error":"internal_error","message":"Server operation failed"}"#.utf8)
+        let badGateway = Data("<html>502 Bad Gateway</html>".utf8)
+        let session = CominaviAuthenticationSession(
+            accessToken: "fixture-access",
+            expiresAt: Date(timeIntervalSinceNow: 3_600),
+            refreshToken: "fixture-refresh",
+            refreshExpiresAt: Date(timeIntervalSinceNow: 86_400)
+        )
+
+        let catalogsTransport = SequenceTransport([
+            (500, d1Error),
+            (200, listData),
+        ])
+        let catalogsClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await catalogsTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        let catalogs = try await catalogsClient.catalogs()
+        let catalogPaths = await catalogsTransport.paths
+        XCTAssertEqual(catalogs.count, 1)
+        XCTAssertEqual(catalogPaths, ["/api/v2/catalogs", "/api/v2/catalogs"])
+
+        let profileTransport = SequenceTransport([
+            (502, badGateway),
+            (200, profileData),
+        ])
+        let profileClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await profileTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        let profile = try await profileClient.fetchProfile()
+        let profilePaths = await profileTransport.paths
+        XCTAssertEqual(profile.id, "0123456789abcdef0123456789abcdef")
+        XCTAssertEqual(profilePaths, ["/api/v2/me", "/api/v2/me"])
+
+        let doubleFailTransport = SequenceTransport([
+            (503, badGateway),
+            (503, badGateway),
+        ])
+        let doubleFailClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await doubleFailTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await doubleFailClient.catalogs()
+            XCTFail("Expected second 503 to throw")
+        } catch CominaviServiceError.server(_, _, let status) {
+            XCTAssertEqual(status, 503)
+        }
+        let doubleFailPaths = await doubleFailTransport.paths
+        XCTAssertEqual(doubleFailPaths, ["/api/v2/catalogs", "/api/v2/catalogs"])
+
+        _ = manifestData
+    }
+
     func testSynchronizesFavoritesAndReadsPublicRealtimeSnapshot() async throws {
         let transport = CominaviServiceTransportStub()
         let client = try CominaviServiceClient(

@@ -603,6 +603,43 @@ final class WhereAmITests: XCTestCase {
             .init(day: nil, direction: nil, blockName: "ア", spaceNumber: 12, subspace: 1)
         )
         XCTAssertNil(ComiketSpaceCodeQuery.parse("0日目 東1 A01a"))
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東“ア”12a"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東\"ア\"-12a"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東「ア」12a"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("東『ア』12a"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("3日目 東地区 “ア”ブロック－12a(東1ホール)"),
+            .init(day: 3, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("“ア”ブロック－12a(東1ホール)"),
+            .init(day: nil, direction: .east, blockName: "ア", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("C109 3日目(木) 東7 A-23ab"),
+            .init(day: 3, direction: .east, blockName: "A", spaceNumber: 23, subspace: nil)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("(2日目) 西地区 \"あ\"ブロック 01b"),
+            .init(day: 2, direction: .west, blockName: "あ", spaceNumber: 1, subspace: 1)
+        )
+        XCTAssertEqual(
+            ComiketSpaceCodeQuery.parse("C12a"),
+            .init(day: nil, direction: nil, blockName: "C", spaceNumber: 12, subspace: 0)
+        )
+        XCTAssertNil(ComiketSpaceCodeQuery.parse("東地区 アブロック 12a(西1ホール)"))
     }
 
     private func venue(

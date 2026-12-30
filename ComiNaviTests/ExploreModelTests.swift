@@ -1513,6 +1513,95 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertFalse(model.discoveryTerms.isEmpty)
     }
 
+    func testJapaneseSearchNormalizerMatchesReferenceTransform() {
+        let japaneseLocale = Locale(identifier: "ja_JP")
+        func reference(_ value: String) -> String {
+            let folded = value
+                .precomposedStringWithCompatibilityMapping
+                .replacingOccurrences(of: "\u{301C}", with: "~")
+                .folding(
+                    options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive],
+                    locale: japaneseLocale
+                )
+            let katakana = folded.applyingTransform(.hiraganaToKatakana, reverse: false) ?? folded
+            return katakana.precomposedStringWithCanonicalMapping
+        }
+
+        let samples = [
+            "",
+            "abcXYZ123_@Handle",
+            "hello world",
+            "ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわゐゑをんゔゝゞ",
+            "ゕゖゟヿ",
+            "か\u{3099}き\u{3099}は\u{309A}ウ\u{3099}ｶﾞｷﾞﾊﾟｳﾞ",
+            "ブルーアーカイブ 〜冬コミ限定〜 ～波ダッシュ～",
+            "㈱ ㌀ ① ＡＢＣ１２３ ｱｲｳｴｵ",
+            "Café naïve résumé ﬃ",
+        ]
+        for sample in samples {
+            XCTAssertEqual(
+                JapaneseSearchNormalizer.normalize(sample),
+                reference(sample),
+                "Mismatch for sample: \(sample)"
+            )
+        }
+    }
+
+    func testMultiCoreExploreIndexBuildAndSearchPreservesOrderAndMatches() async throws {
+        var largeCatalog: [ExploreCircle] = (1...2_500).map { id in
+            makeExploreCircle(
+                id: id,
+                day: 1,
+                genreID: 10,
+                name: "Circle \(id)",
+                penName: "Author \(id)",
+                description: "Catalog entry \(id)",
+                tags: [],
+                blockName: "A",
+                spaceNumber: id
+            )
+        }
+        let targetEnrichment = makeEnrichment(
+            postID: "ocr-target",
+            handle: "booth_owner",
+            text: "メニュー",
+            ocrSearchText: "限定アクスタセット",
+            date: Date(timeIntervalSince1970: 1_700_000_000),
+            postConfidence: .high,
+            placementConfidence: .high
+        )
+        largeCatalog[123] = makeExploreCircle(
+            id: 124,
+            day: 1,
+            genreID: 10,
+            name: "しらすサークル",
+            penName: "Shirasu",
+            description: "新刊あり",
+            tags: [],
+            enrichment: targetEnrichment,
+            blockName: "ア",
+            spaceNumber: 12,
+            spaceNoSub: 0,
+            hallName: "東1"
+        )
+
+        let model = ExploreModel(circles: largeCatalog, selectedDay: 1)
+        await model.load()
+        XCTAssertEqual(model.visibleCircles.map(\.id), Array(1...2_500))
+
+        model.searchQuery = "東地区 “ア”ブロック－12a"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [124])
+
+        model.searchQuery = "限定アクスタ"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [124])
+
+        model.searchQuery = "シラス"
+        await model.waitForSearch()
+        XCTAssertEqual(model.visibleCircles.map(\.id), [124])
+    }
+
     // MARK: A feed generation that arrives after the first load
 
     func testFirstInstallFillsExploreWhenTheDownloadEnds() async throws {

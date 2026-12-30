@@ -286,7 +286,7 @@ struct ExploreCoverLoading {
     var boothPicture: (ExploreCircle) async -> Data? = { _ in nil }
 }
 
-struct ExploreCircle: Identifiable {
+struct ExploreCircle: Identifiable, Sendable {
     let circle: CirclemsDataSchema.ComiketCircleWC
     var memberCircles: [CirclemsDataSchema.ComiketCircleWC] = []
     let genreName: String?
@@ -461,23 +461,102 @@ private enum ExploreSearchEngine {
         query: String
     ) -> ExploreSearchResult? {
         guard !Task.isCancelled else { return nil }
+        guard let prepared = prepareQuery(query) else {
+            return ExploreSearchResult(scoresByCircleID: [:], hasKeywords: false)
+        }
+        guard let scores = scoreSlice(
+            documents: documents[...],
+            spaceCode: prepared.spaceCode,
+            exactBlockDays: exactBlockDays(for: prepared.spaceCode, in: documents),
+            keywordsWithUTF8: prepared.keywordsWithUTF8
+        ) else { return nil }
+        return ExploreSearchResult(scoresByCircleID: scores, hasKeywords: true)
+    }
 
+    static func searchConcurrently(
+        documents: [ExploreSearchDocument],
+        query: String
+    ) async -> ExploreSearchResult? {
+        guard !Task.isCancelled else { return nil }
+        guard documents.count >= 4_096 else {
+            return search(documents: documents, query: query)
+        }
+        guard let prepared = prepareQuery(query) else {
+            return ExploreSearchResult(scoresByCircleID: [:], hasKeywords: false)
+        }
+        let exactDays = exactBlockDays(for: prepared.spaceCode, in: documents)
+        guard !Task.isCancelled else { return nil }
+        let workerCount = min(max(ProcessInfo.processInfo.activeProcessorCount, 2), 6)
+        let chunkSize = (documents.count + workerCount - 1) / workerCount
+        let spaceCode = prepared.spaceCode
+        let keywordsWithUTF8 = prepared.keywordsWithUTF8
+        let merged = await withTaskGroup(of: [Int: Int]?.self) { group -> [Int: Int]? in
+            var start = 0
+            while start < documents.count {
+                let end = min(start + chunkSize, documents.count)
+                let slice = documents[start..<end]
+                group.addTask {
+                    scoreSlice(
+                        documents: slice,
+                        spaceCode: spaceCode,
+                        exactBlockDays: exactDays,
+                        keywordsWithUTF8: keywordsWithUTF8
+                    )
+                }
+                start = end
+            }
+            var result: [Int: Int] = [:]
+            result.reserveCapacity(min(documents.count, 256))
+            for await partial in group {
+                guard let partial, !Task.isCancelled else {
+                    group.cancelAll()
+                    return nil
+                }
+                for (circleID, score) in partial {
+                    result[circleID] = score
+                }
+            }
+            return result
+        }
+        guard let merged, !Task.isCancelled else { return nil }
+        return ExploreSearchResult(scoresByCircleID: merged, hasKeywords: true)
+    }
+
+    private struct PreparedQuery: Sendable {
+        let spaceCode: ComiketSpaceCodeQuery?
+        let keywordsWithUTF8: [(String, [UInt8])]
+    }
+
+    private static func prepareQuery(_ query: String) -> PreparedQuery? {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         let spaceCode = ComiketSpaceCodeQuery.parse(trimmed)
         let keywords = JapaneseSearchNormalizer.normalizedTerms(in: trimmed)
-        guard !keywords.isEmpty || spaceCode != nil else {
-            return ExploreSearchResult(scoresByCircleID: [:], hasKeywords: false)
-        }
+        guard !keywords.isEmpty || spaceCode != nil else { return nil }
+        return PreparedQuery(
+            spaceCode: spaceCode,
+            keywordsWithUTF8: keywords.map { ($0, Array($0.utf8)) }
+        )
+    }
 
-        var exactBlockDays: Set<Int> = []
-        if let code = spaceCode {
-            for document in documents where document.matchesSpace(code: code, ignoringCase: false) {
-                guard !Task.isCancelled else { return nil }
-                exactBlockDays.insert(document.day)
-            }
+    private static func exactBlockDays(
+        for spaceCode: ComiketSpaceCodeQuery?,
+        in documents: [ExploreSearchDocument]
+    ) -> Set<Int> {
+        guard let code = spaceCode else { return [] }
+        var days: Set<Int> = []
+        for document in documents where document.matchesSpace(code: code, ignoringCase: false) {
+            if Task.isCancelled { return [] }
+            days.insert(document.day)
         }
+        return days
+    }
 
-        let keywordsWithUTF8 = keywords.map { ($0, Array($0.utf8)) }
+    private static func scoreSlice(
+        documents: ArraySlice<ExploreSearchDocument>,
+        spaceCode: ComiketSpaceCodeQuery?,
+        exactBlockDays: Set<Int>,
+        keywordsWithUTF8: [(String, [UInt8])]
+    ) -> [Int: Int]? {
         var scoresByCircleID: [Int: Int] = [:]
         scoresByCircleID.reserveCapacity(min(documents.count, 256))
         for document in documents {
@@ -498,7 +577,7 @@ private enum ExploreSearchEngine {
                 spaceScore = 0
             }
 
-            var keywordScore = keywords.isEmpty ? -1 : 0
+            var keywordScore = keywordsWithUTF8.isEmpty ? -1 : 0
             for (keyword, keywordUTF8) in keywordsWithUTF8 {
                 if JapaneseSearchNormalizer.containsNormalizedTerm(
                     keyword,
@@ -522,10 +601,7 @@ private enum ExploreSearchEngine {
                 scoresByCircleID[document.circleID] = spaceScore + max(keywordScore, 0)
             }
         }
-        return ExploreSearchResult(
-            scoresByCircleID: scoresByCircleID,
-            hasKeywords: true
-        )
+        return scoresByCircleID
     }
 }
 
@@ -844,7 +920,7 @@ final class ExploreModel {
 
         if let fixtureCircles {
             let worker = Task.detached(priority: .userInitiated) {
-                Self.buildFixtureCirclesAndSearchDocuments(fixtureCircles)
+                await Self.buildFixtureCirclesAndSearchDocuments(fixtureCircles)
             }
             let loaded = await withTaskCancellationHandler {
                 await worker.value
@@ -906,7 +982,7 @@ final class ExploreModel {
         let index = Workflow(.index, [.circles: circles.count])
         index.phase("index.queue")
         let worker = Task.detached(priority: .userInitiated) {
-            Self.buildCirclesAndSearchDocuments(
+            await Self.buildCirclesAndSearchDocuments(
                 trace: index,
                 circles: circles,
                 extensions: extensions,
@@ -1015,7 +1091,7 @@ final class ExploreModel {
         repeat {
             query = searchQuery
             search = query.isEmpty ? nil : await Task.detached(priority: .userInitiated) { [query] in
-                ExploreSearchEngine.search(documents: update.searchDocuments, query: query)
+                await ExploreSearchEngine.searchConcurrently(documents: update.searchDocuments, query: query)
             }.value
             guard !Task.isCancelled else { return }
         } while query != searchQuery
@@ -1763,7 +1839,7 @@ final class ExploreModel {
 
             let start = ContinuousClock.now
             let worker = Task.detached(priority: .userInitiated) {
-                ExploreSearchEngine.search(documents: documents, query: query)
+                await ExploreSearchEngine.searchConcurrently(documents: documents, query: query)
             }
             let result = await withTaskCancellationHandler {
                 await worker.value
@@ -1870,7 +1946,7 @@ final class ExploreModel {
 
     nonisolated private static func buildFixtureCirclesAndSearchDocuments(
         _ fixtureCircles: [ExploreCircle]
-    ) -> ([ExploreCircle], [ExploreSearchDocument])? {
+    ) async -> ([ExploreCircle], [ExploreSearchDocument])? {
         let sortedCircles = sorted(fixtureCircles.map { circle in
             var circle = circle
             circle.tags = canonicalTagLabels(
@@ -1878,7 +1954,11 @@ final class ExploreModel {
             )
             return circle
         })
-        return buildSearchDocuments(for: sortedCircles).map { (sortedCircles, $0) }
+        return await buildSearchDocuments(for: sortedCircles).map { (sortedCircles, $0) }
+    }
+
+    nonisolated private static func isOnMainThread() -> Bool {
+        Thread.isMainThread
     }
 
     nonisolated private static func buildCirclesAndSearchDocuments(
@@ -1889,10 +1969,10 @@ final class ExploreModel {
         blocksByID: [Int: String],
         enrichments: [Int: CatalogCircleEnrichment],
         hallNamesByBlockID: [Int: String]
-    ) -> ([ExploreCircle], [ExploreSearchDocument])? {
+    ) async -> ([ExploreCircle], [ExploreSearchDocument])? {
         defer { trace.finish(.cancelled) }
         trace.phase("index.pair")
-        trace.set(.main, Thread.isMainThread ? 1 : 0)
+        trace.set(.main, isOnMainThread() ? 1 : 0)
         let extensionsByCircleID = Dictionary(uniqueKeysWithValues: extensions.map { ($0.id, $0) })
         let pairedCircles = CatalogCirclePairing.groups(
             circles: circles,
@@ -1934,19 +2014,58 @@ final class ExploreModel {
         trace.phase("index.sort")
         let sortedCircles = sorted(builtCircles)
         trace.phase("index.documents")
-        guard let docs = buildSearchDocuments(for: sortedCircles) else { return nil }
+        guard let docs = await buildSearchDocuments(for: sortedCircles) else { return nil }
         trace.finish(.ready, [.documents: docs.count])
         return (sortedCircles, docs)
     }
 
     nonisolated private static func buildSearchDocuments(
         for circles: [ExploreCircle]
-    ) -> [ExploreSearchDocument]? {
+    ) async -> [ExploreSearchDocument]? {
+        if circles.count < 2_048 {
+            var documents: [ExploreSearchDocument] = []
+            documents.reserveCapacity(circles.count)
+            for (index, circle) in circles.enumerated() {
+                if index.isMultiple(of: 256), Task.isCancelled { return nil }
+                documents.append(ExploreSearchDocument(circle: circle))
+            }
+            return documents
+        }
+
+        let workerCount = min(max(ProcessInfo.processInfo.activeProcessorCount, 2), 6)
+        let chunkSize = (circles.count + workerCount - 1) / workerCount
+        let chunkCount = (circles.count + chunkSize - 1) / chunkSize
+        let orderedChunks = await withTaskGroup(of: (Int, [ExploreSearchDocument])?.self) { group -> [[ExploreSearchDocument]?]? in
+            for chunkIndex in 0..<chunkCount {
+                let start = chunkIndex * chunkSize
+                let end = min(start + chunkSize, circles.count)
+                let slice = circles[start..<end]
+                group.addTask {
+                    var sliceDocs: [ExploreSearchDocument] = []
+                    sliceDocs.reserveCapacity(end - start)
+                    for (offset, circle) in slice.enumerated() {
+                        if offset.isMultiple(of: 256), Task.isCancelled { return nil }
+                        sliceDocs.append(ExploreSearchDocument(circle: circle))
+                    }
+                    return (chunkIndex, sliceDocs)
+                }
+            }
+            var chunks = [[ExploreSearchDocument]?](repeating: nil, count: chunkCount)
+            for await result in group {
+                guard let (chunkIndex, sliceDocs) = result, !Task.isCancelled else {
+                    group.cancelAll()
+                    return nil
+                }
+                chunks[chunkIndex] = sliceDocs
+            }
+            return chunks
+        }
+        guard let orderedChunks, !Task.isCancelled else { return nil }
         var documents: [ExploreSearchDocument] = []
         documents.reserveCapacity(circles.count)
-        for (index, circle) in circles.enumerated() {
-            if index.isMultiple(of: 256), Task.isCancelled { return nil }
-            documents.append(ExploreSearchDocument(circle: circle))
+        for chunk in orderedChunks {
+            guard let chunk else { return nil }
+            documents.append(contentsOf: chunk)
         }
         return documents
     }
