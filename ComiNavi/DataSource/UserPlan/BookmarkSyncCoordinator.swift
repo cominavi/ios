@@ -420,21 +420,24 @@ actor BookmarkSyncCoordinator {
 
             let allProviderIDs = Set(itemsByPublicCircleID.keys).union(canonicalIDs)
             let seenIDs = try await localStore.seenCirclemsFavoriteIDs(eventNumber: eventNumber)
+            let removedIDs = try await localStore.removedCirclemsFavoriteIDs(eventNumber: eventNumber)
             let candidates: [CirclemsFavoriteImportItem]
             switch mode {
             case .none:
                 return
             case .explicit:
-                candidates = Array(itemsByPublicCircleID.values)
+                candidates = itemsByPublicCircleID.values.filter { !removedIDs.contains($0.wcID) }
             case .automatic:
                 if !hasCompletedInitial && canonicalRevision == 0 {
-                    candidates = Array(itemsByPublicCircleID.values)
+                    candidates = itemsByPublicCircleID.values.filter { !removedIDs.contains($0.wcID) }
                 } else if !hasCompletedInitial || !hasBaseline {
                     // Seed the baseline on secondary devices or upgraded installs
                     // without resurrecting favorites deleted before tracking existed.
                     candidates = []
                 } else {
-                    candidates = itemsByPublicCircleID.values.filter { !seenIDs.contains($0.wcID) }
+                    candidates = itemsByPublicCircleID.values.filter {
+                        !seenIDs.contains($0.wcID) && !removedIDs.contains($0.wcID)
+                    }
                 }
             }
 
@@ -488,7 +491,7 @@ actor BookmarkSyncCoordinator {
             )
         } catch {
             if case CominaviServiceError.server(_, _, let status) = error,
-               status == 401 || status == 403 || status == 404
+               status == 401 || status == 403 || status == 404 || status == 429
             {
                 lastAutomaticCirclemsImportAttempt = ContinuousClock.now
             }

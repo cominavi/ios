@@ -135,7 +135,7 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
         let service = IdempotentFavoriteService(initialRevision: 3)
         let circlemsImport = MutableCirclemsFavoriteImportStub(items: [
             CirclemsFavoriteImportItem(wcID: 9_902, updateID: 9_902, circleName: "Existing", color: BookmarkColor.green.rawValue, memo: "web"),
-            CirclemsFavoriteImportItem(wcID: 9_903, updateID: 9_903, circleName: "Memo Upgrade", color: BookmarkColor.yellow.rawValue, memo: ""),
+            CirclemsFavoriteImportItem(wcID: 9_903, updateID: 9_903, circleName: "Memo Upgrade", color: BookmarkColor.yellow.rawValue, memo: "older web memo"),
             CirclemsFavoriteImportItem(wcID: 104, updateID: 104, circleName: "Pending Delete", color: BookmarkColor.purple.rawValue, memo: "del"),
             CirclemsFavoriteImportItem(wcID: 102, updateID: 102, circleName: "Missing", color: BookmarkColor.cyan.rawValue, memo: "new"),
         ])
@@ -220,6 +220,112 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(requests, 2)
         XCTAssertEqual(imported?.color, .green)
         XCTAssertEqual(imported?.syncState, .synced)
+    }
+
+    func testExplicitImportSkipsSyncedLocalRemovalsAndSQLitePreservesLocalMemoAndStates() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("circlems-explicit-sqlite-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appendingPathComponent("user-plan.sqlite").path
+        let firstStore = try SQLiteUserPlanStore(path: path)
+        let service = IdempotentFavoriteService(initialRevision: 1)
+        let circlemsImport = MutableCirclemsFavoriteImportStub(items: [
+            CirclemsFavoriteImportItem(wcID: 9_902, updateID: 9_902, circleName: "Removed", color: BookmarkColor.green.rawValue, memo: "web"),
+            CirclemsFavoriteImportItem(wcID: 102, updateID: 102, circleName: "Missing", color: BookmarkColor.orange.rawValue, memo: "new"),
+        ])
+
+        // Simulate user having previously removed 9_902 locally in ComiNavi.
+        try await firstStore.upsert(fixtureBookmark(publicCircleID: 9_902, color: .green))
+        try await firstStore.remove(eventNumber: 108, publicCircleID: 9_902)
+
+        // Relaunch SQLite and trigger explicit import: 9_902 stays removed, 102 is imported.
+        let relaunchedStore = try SQLiteUserPlanStore(path: path)
+        let coordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: relaunchedStore,
+            serviceFavoriteSync: service,
+            circlemsImport: circlemsImport,
+            minimumAutomaticCirclemsImportInterval: .seconds(300)
+        )
+        try await coordinator.sync(importingMissingCirclemsFavorites: true)
+
+        let removed = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 9_902)
+        let imported = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 102)
+        XCTAssertNil(removed)
+        XCTAssertEqual(imported?.color, .orange)
+        XCTAssertEqual(imported?.syncState, .synced)
+
+        // Verify SQLite mergeImportedCirclemsFavorites preserves local memo on .memoOnly upgrade
+        // and leaves .quarantined rows untouched.
+        var memoOnly = fixtureBookmark(publicCircleID: 9_903, color: .memoOnly)
+        memoOnly.memo = "local note wins"
+        memoOnly.syncState = .synced
+        var quarantined = fixtureBookmark(publicCircleID: 104, color: .red)
+        quarantined.syncState = .quarantined
+        try await relaunchedStore.upsert([memoOnly, quarantined])
+
+        var remoteUpgrade = fixtureBookmark(publicCircleID: 9_903, color: .yellow)
+        remoteUpgrade.memo = "older circlems memo"
+        remoteUpgrade.syncState = .pendingUpsert
+        var remoteOverQuarantined = fixtureBookmark(publicCircleID: 104, color: .cyan)
+        remoteOverQuarantined.syncState = .pendingUpsert
+
+        let changed = try await relaunchedStore.mergeImportedCirclemsFavorites(
+            eventNumber: 108,
+            bookmarks: [remoteUpgrade, remoteOverQuarantined],
+            seenPublicCircleIDs: [],
+            markInitialCompleted: true,
+            recordedAt: Date()
+        )
+        let upgradedSQLite = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 9_903)
+        let quarantinedSQLite = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 104)
+        XCTAssertEqual(changed, 1)
+        XCTAssertEqual(upgradedSQLite?.color, .yellow)
+        XCTAssertEqual(upgradedSQLite?.memo, "local note wins")
+        XCTAssertEqual(upgradedSQLite?.syncState, .pendingUpsert)
+        XCTAssertEqual(quarantinedSQLite?.color, .red)
+        XCTAssertEqual(quarantinedSQLite?.syncState, .quarantined)
+    }
+
+    func testAutomaticImportBacksOffAfter429RateLimit() async throws {
+        actor RateLimitedImportStub: CirclemsFavoriteImportServicing {
+            private(set) var calls = 0
+            func circlemsFavoriteImportPage(
+                eventNumber: Int,
+                cursor: String?
+            ) async throws -> CirclemsFavoriteImportPage {
+                calls += 1
+                throw CominaviServiceError.server(code: "rate_limited", message: "429", status: 429)
+            }
+        }
+        let store = InMemoryUserPlanStore()
+        let service = IdempotentFavoriteService(initialRevision: 0)
+        let importStub = RateLimitedImportStub()
+        let coordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: store,
+            serviceFavoriteSync: service,
+            circlemsImport: importStub,
+            minimumAutomaticCirclemsImportInterval: .seconds(300)
+        )
+        // Seed completion + baseline so throttling applies.
+        _ = try await store.mergeImportedCirclemsFavorites(
+            eventNumber: 108,
+            bookmarks: [],
+            seenPublicCircleIDs: [],
+            markInitialCompleted: true,
+            recordedAt: Date()
+        )
+
+        try await coordinator.sync()
+        try await coordinator.sync()
+        let calls = await importStub.calls
+        XCTAssertEqual(calls, 1)
     }
 
     func testCirclemsMemoOnlyRowsRemainNotesInsteadOfGrayFavorites() async throws {

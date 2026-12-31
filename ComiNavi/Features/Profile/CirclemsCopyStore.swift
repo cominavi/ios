@@ -84,7 +84,9 @@ final class CirclemsCopyStore {
     }
 
     /// Copies now. Local favorite changes are sent to ComiNavi first, so
-    /// Circle.ms receives this device's latest edits.
+    /// Circle.ms receives this device's latest edits. When
+    /// `importingMissingFromCirclems` is true, missing Circle.ms favorites are
+    /// imported during that sync without resurrecting locally removed circles.
     func copy(
         dataSource: CirclemsDataSource,
         importingMissingFromCirclems: Bool = false

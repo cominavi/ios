@@ -235,6 +235,23 @@ final class CirclemsCopyStoreTests: XCTestCase {
         await storeLost.copy(eventNumber: 109)
         XCTAssertEqual(storeLost.lastOutcome?.kind, .copied)
         XCTAssertEqual(serviceLost.syncCallCount, 2)
+
+        let service504 = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "gateway_timeout", message: "timeout", status: 504)),
+            .success(expected),
+        ])
+        let store504 = CirclemsCopyStore(userID: "c", defaults: defaults, service: service504, retryDelay: .zero)
+        await store504.copy(eventNumber: 109)
+        XCTAssertEqual(store504.lastOutcome?.kind, .copied)
+        XCTAssertEqual(service504.syncCallCount, 2)
+
+        let service501 = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "not_implemented", message: "no", status: 501)),
+        ])
+        let store501 = CirclemsCopyStore(userID: "d", defaults: defaults, service: service501, retryDelay: .zero)
+        await store501.copy(eventNumber: 109)
+        XCTAssertEqual(store501.lastOutcome?.kind, .failed)
+        XCTAssertEqual(service501.syncCallCount, 1)
     }
 }
 
