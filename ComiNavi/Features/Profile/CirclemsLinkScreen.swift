@@ -346,7 +346,12 @@ struct CirclemsLinkScreen: View {
                 set: { enabled in
                     copyStore.setEnabled(enabled)
                     if enabled, let dataSource = catalogLibrary.dataSource {
-                        Task { await copyStore.copy(dataSource: dataSource) }
+                        Task {
+                            await copyStore.copy(
+                                dataSource: dataSource,
+                                importingMissingFromCirclems: true
+                            )
+                        }
                     }
                 }
             )) {
@@ -414,7 +419,12 @@ struct CirclemsLinkScreen: View {
             if status.offersCopyNow {
                 Button {
                     guard let dataSource = catalogLibrary.dataSource else { return }
-                    Task { await copyStore.copy(dataSource: dataSource) }
+                    Task {
+                        await copyStore.copy(
+                            dataSource: dataSource,
+                            importingMissingFromCirclems: true
+                        )
+                    }
                 } label: {
                     HStack(spacing: Spacing.small) {
                         if copyStore.isCopying { ProgressView() }
@@ -488,6 +498,11 @@ struct CirclemsLinkScreen: View {
                 _ = try await linkViewModel.linkCirclems(publicUserID: userID)
                 copyStore?.clearSignInRequest()
                 await profileStore.load()
+                if let dataSource = catalogLibrary.dataSource {
+                    try? await dataSource.bookmarkSyncCoordinator?.sync(
+                        importingMissingCirclemsFavorites: true
+                    )
+                }
             } catch {
                 let value = error as NSError
                 if value.code != ASWebAuthenticationSessionError.canceledLogin.rawValue {

@@ -92,6 +92,12 @@ struct CirclemsFavoriteRemoteStore: FavoriteRemoteStoring {
 }
 
 actor BookmarkSyncCoordinator {
+    private enum CirclemsImportMode {
+        case none
+        case automatic
+        case explicit
+    }
+
     private let eventID: Int
     private let eventNumber: Int
     private let catalog: any MapCatalog
@@ -99,6 +105,9 @@ actor BookmarkSyncCoordinator {
     private let serviceFavoriteSync: any CominaviFavoriteSyncing
     private let circlemsImport: (any CirclemsFavoriteImportServicing)?
     private let circlemsMirror: (any FavoriteRemoteStoring)?
+    private let minimumAutomaticCirclemsImportInterval: Duration
+    private var lastAutomaticCirclemsImportAttempt: ContinuousClock.Instant?
+    private var pendingExplicitCirclemsImportRevision: UInt64 = 0
     private var requestedRevision: UInt64 = 0
     private var completedRevision: UInt64 = 0
     private var worker: Task<Void, Error>?
@@ -110,7 +119,8 @@ actor BookmarkSyncCoordinator {
         localStore: any UserPlanStoring,
         serviceFavoriteSync: any CominaviFavoriteSyncing,
         circlemsImport: (any CirclemsFavoriteImportServicing)? = nil,
-        circlemsMirror: (any FavoriteRemoteStoring)? = nil
+        circlemsMirror: (any FavoriteRemoteStoring)? = nil,
+        minimumAutomaticCirclemsImportInterval: Duration = .seconds(300)
     ) {
         self.eventID = eventID
         self.eventNumber = eventNumber
@@ -119,10 +129,14 @@ actor BookmarkSyncCoordinator {
         self.serviceFavoriteSync = serviceFavoriteSync
         self.circlemsImport = circlemsImport
         self.circlemsMirror = circlemsMirror
+        self.minimumAutomaticCirclemsImportInterval = minimumAutomaticCirclemsImportInterval
     }
 
-    func sync() async throws {
+    func sync(importingMissingCirclemsFavorites: Bool = false) async throws {
         requestedRevision &+= 1
+        if importingMissingCirclemsFavorites {
+            pendingExplicitCirclemsImportRevision = requestedRevision
+        }
 
         if worker == nil {
             worker = Task { [weak self] in
@@ -138,10 +152,14 @@ actor BookmarkSyncCoordinator {
     private func drainSyncQueue() async throws {
         while completedRevision < requestedRevision {
             let targetRevision = requestedRevision
+            let importMode: CirclemsImportMode =
+                pendingExplicitCirclemsImportRevision > completedRevision ? .explicit : .automatic
 
             let trace = Workflow(.favorites)
             do {
-                try await Workflow.$current.withValue(trace) { try await performSync(trace: trace) }
+                try await Workflow.$current.withValue(trace) {
+                    try await performSync(trace: trace, importMode: importMode)
+                }
                 trace.finish(.success)
             } catch {
                 trace.finish(.failure(error))
@@ -155,7 +173,7 @@ actor BookmarkSyncCoordinator {
         worker = nil
     }
 
-    private func performSync(trace: Workflow) async throws {
+    private func performSync(trace: Workflow, importMode: CirclemsImportMode) async throws {
         trace.phase("favorites.replay")
         AppDiagnostics.addBreadcrumb(
             "Favorite sync started",
@@ -183,7 +201,11 @@ actor BookmarkSyncCoordinator {
         }
 
         trace.phase("favorites.canonical")
-        try await reconcileCanonicalFavorites(allowConflictRebase: true, trace: trace)
+        try await reconcileCanonicalFavorites(
+            allowConflictRebase: true,
+            importMode: importMode,
+            trace: trace
+        )
 
         if let circlemsMirror {
             do {
@@ -202,7 +224,11 @@ actor BookmarkSyncCoordinator {
         }
     }
 
-    private func reconcileCanonicalFavorites(allowConflictRebase: Bool, trace: Workflow) async throws {
+    private func reconcileCanonicalFavorites(
+        allowConflictRebase: Bool,
+        importMode: CirclemsImportMode,
+        trace: Workflow
+    ) async throws {
         let canonical = try await serviceFavoriteSync.favoriteSnapshot(eventNumber: eventNumber)
         guard canonical.eventNumber == eventNumber else {
             throw CominaviServiceError.invalidResponse
@@ -216,7 +242,6 @@ actor BookmarkSyncCoordinator {
                 "favorite_count": canonical.favorites.count,
             ]
         )
-        await importInitialCirclemsFavoritesIfNeeded(canonicalRevision: canonical.revision)
         // Color zero is Circle.ms's memo-only state. It remains useful local
         // data, but it is not a favorite and must never enter ComiNavi's
         // canonical favorite set or render as a gray favorite.
@@ -266,6 +291,19 @@ actor BookmarkSyncCoordinator {
             )
         }
 
+        if !remoteIDs.isEmpty {
+            try await localStore.recordSeenCirclemsFavoriteIDs(
+                eventNumber: eventNumber,
+                publicCircleIDs: remoteIDs
+            )
+        }
+
+        await importCirclemsFavoritesIfNeeded(
+            canonicalRevision: canonical.revision,
+            canonicalIDs: remoteIDs,
+            mode: importMode
+        )
+
         let pendingChanges = try await localStore.pendingChanges(eventNumber: eventNumber)
         trace.set(.pending, pendingChanges.count)
         if let oldest = pendingChanges.map(\.modifiedAt).min() {
@@ -312,7 +350,11 @@ actor BookmarkSyncCoordinator {
                 )
                 guard allowConflictRebase else { throw error }
                 trace.increment(.retries)
-                try await reconcileCanonicalFavorites(allowConflictRebase: false, trace: trace)
+                try await reconcileCanonicalFavorites(
+                    allowConflictRebase: false,
+                    importMode: .none,
+                    trace: trace
+                )
             default:
                 guard let rejection = terminalRejection(error) else { throw error }
                 try await quarantine(mutation, rejection: rejection)
@@ -320,18 +362,35 @@ actor BookmarkSyncCoordinator {
                 // changes. Reconcile again so unrelated local edits are not
                 // stranded behind this terminal request.
                 trace.increment(.quarantined)
-                try await reconcileCanonicalFavorites(allowConflictRebase: allowConflictRebase, trace: trace)
+                try await reconcileCanonicalFavorites(
+                    allowConflictRebase: allowConflictRebase,
+                    importMode: .none,
+                    trace: trace
+                )
             }
         }
     }
 
-    private func importInitialCirclemsFavoritesIfNeeded(canonicalRevision: Int) async {
-        guard canonicalRevision == 0, let circlemsImport else { return }
+    private func importCirclemsFavoritesIfNeeded(
+        canonicalRevision: Int,
+        canonicalIDs: Set<Int>,
+        mode: CirclemsImportMode
+    ) async {
+        guard mode != .none, let circlemsImport else { return }
         do {
-            let hasCompleted = try await localStore.hasCompletedInitialCirclemsFavoriteImport(
-                eventNumber: eventNumber
-            )
-            guard !hasCompleted else { return }
+            let hasCompletedInitial = try await localStore
+                .hasCompletedInitialCirclemsFavoriteImport(eventNumber: eventNumber)
+            let hasBaseline = try await localStore
+                .hasCirclemsFavoriteImportBaseline(eventNumber: eventNumber)
+            let now = ContinuousClock.now
+            if mode == .automatic,
+               hasCompletedInitial,
+               hasBaseline,
+               let lastAttempt = lastAutomaticCirclemsImportAttempt,
+               now - lastAttempt < minimumAutomaticCirclemsImportInterval
+            {
+                return
+            }
 
             var itemsByPublicCircleID: [Int: CirclemsFavoriteImportItem] = [:]
             var cursor: String?
@@ -357,56 +416,95 @@ actor BookmarkSyncCoordinator {
                 cursor = nextCursor
             }
             guard cursor == nil else { throw CominaviServiceError.invalidResponse }
+            lastAutomaticCirclemsImportAttempt = ContinuousClock.now
 
-            let locations = try await catalog.bookmarkLocations(
-                publicCircleIDs: Array(itemsByPublicCircleID.keys)
-            )
-            let locationByPublicID = Dictionary(
-                uniqueKeysWithValues: locations.map { ($0.publicCircleID, $0) }
-            )
-            let bookmarks = itemsByPublicCircleID.values.compactMap { item -> MapBookmark? in
-                guard let color = BookmarkColor(rawValue: item.color),
-                      let location = locationByPublicID[item.wcID]
-                else { return nil }
-                return MapBookmark(
-                    eventNumber: eventNumber,
-                    publicCircleID: item.wcID,
-                    catalogCircleID: location.catalogCircleID,
-                    updateID: location.updateID,
-                    day: location.day,
-                    mapID: location.mapID,
-                    tableID: location.tableID,
-                    subspace: location.subspace,
-                    color: color,
-                    memo: item.memo,
-                    modifiedAt: Date(),
-                    syncState: .pendingUpsert
-                )
+            let allProviderIDs = Set(itemsByPublicCircleID.keys).union(canonicalIDs)
+            let seenIDs = try await localStore.seenCirclemsFavoriteIDs(eventNumber: eventNumber)
+            let removedIDs = try await localStore.removedCirclemsFavoriteIDs(eventNumber: eventNumber)
+            let candidates: [CirclemsFavoriteImportItem]
+            switch mode {
+            case .none:
+                return
+            case .explicit:
+                candidates = itemsByPublicCircleID.values.filter { !removedIDs.contains($0.wcID) }
+            case .automatic:
+                if !hasCompletedInitial && canonicalRevision == 0 {
+                    candidates = itemsByPublicCircleID.values.filter { !removedIDs.contains($0.wcID) }
+                } else if !hasCompletedInitial || !hasBaseline {
+                    // Seed the baseline on secondary devices or upgraded installs
+                    // without resurrecting favorites deleted before tracking existed.
+                    candidates = []
+                } else {
+                    candidates = itemsByPublicCircleID.values.filter {
+                        !seenIDs.contains($0.wcID) && !removedIDs.contains($0.wcID)
+                    }
+                }
             }
-            let importedCount = try await localStore.completeInitialCirclemsFavoriteImport(
+
+            let bookmarks: [MapBookmark]
+            if candidates.isEmpty {
+                bookmarks = []
+            } else {
+                let locations = try await catalog.bookmarkLocations(
+                    publicCircleIDs: candidates.map(\.wcID)
+                )
+                let locationByPublicID = Dictionary(
+                    uniqueKeysWithValues: locations.map { ($0.publicCircleID, $0) }
+                )
+                bookmarks = candidates.compactMap { item -> MapBookmark? in
+                    guard let color = BookmarkColor(rawValue: item.color),
+                          let location = locationByPublicID[item.wcID]
+                    else { return nil }
+                    return MapBookmark(
+                        eventNumber: eventNumber,
+                        publicCircleID: item.wcID,
+                        catalogCircleID: location.catalogCircleID,
+                        updateID: location.updateID,
+                        day: location.day,
+                        mapID: location.mapID,
+                        tableID: location.tableID,
+                        subspace: location.subspace,
+                        color: color,
+                        memo: item.memo,
+                        modifiedAt: Date(),
+                        syncState: color.isFavorite ? .pendingUpsert : .synced
+                    )
+                }
+            }
+            let importedCount = try await localStore.mergeImportedCirclemsFavorites(
                 eventNumber: eventNumber,
                 bookmarks: bookmarks,
-                completedAt: Date()
+                seenPublicCircleIDs: allProviderIDs,
+                markInitialCompleted: true,
+                recordedAt: Date()
             )
             AppDiagnostics.addBreadcrumb(
-                "Initial Circle.ms favorites imported",
+                "Circle.ms favorites imported",
                 category: "favorites.circlems_import",
                 data: [
                     "comiket_number": eventNumber,
+                    "mode": mode == .explicit ? "explicit" : "automatic",
                     "provider_favorite_count": itemsByPublicCircleID.count,
+                    "candidate_count": candidates.count,
                     "imported_count": importedCount,
                 ]
             )
         } catch {
-            // Provider import is a one-time compatibility convenience. A provider
+            if case CominaviServiceError.server(_, _, let status) = error,
+               status == 401 || status == 403 || status == 404 || status == 429
+            {
+                lastAutomaticCirclemsImportAttempt = ContinuousClock.now
+            }
+            // Provider import is a compatibility convenience. A provider
             // or network failure must not block ComiNavi's canonical favorites.
-            NSLog("Initial Circle.ms favorite import failed: \(error)")
+            NSLog("Circle.ms favorite import failed: \(error)")
             AppDiagnostics.addBreadcrumb(
-                "Initial Circle.ms favorite import failed",
+                "Circle.ms favorite import failed",
                 category: "favorites.circlems_import",
                 level: .warning,
                 data: [
                     "comiket_number": eventNumber,
+                    "mode": mode == .explicit ? "explicit" : "automatic",
                     "error_type": String(describing: type(of: error)),
                 ]
             )

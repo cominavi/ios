@@ -209,6 +209,234 @@ final class CominaviServiceClientTests: XCTestCase {
         XCTAssertEqual(notImplementedPaths, ["/api/v2/catalogs"])
     }
 
+    func testRetriesFavoriteSnapshotAndCirclemsImportOnceOnTransientFailures() async throws {
+        actor MixedSequenceTransport {
+            private var items: [Result<(Int, Data, String), Error>]
+            private(set) var paths: [String] = []
+
+            init(_ items: [(Int, Data, String)]) {
+                self.items = items.map { .success($0) }
+            }
+
+            init(results: [Result<(Int, Data, String), Error>]) {
+                self.items = results
+            }
+
+            func respond(for request: URLRequest) throws -> (Data, URLResponse) {
+                paths.append(request.url?.path ?? "")
+                let item = items.removeFirst()
+                let (status, body, contentType) = try item.get()
+                let response = HTTPURLResponse(
+                    url: request.url!,
+                    statusCode: status,
+                    httpVersion: "HTTP/1.1",
+                    headerFields: ["Content-Type": contentType]
+                )!
+                return (body, response)
+            }
+        }
+
+        let session = CominaviAuthenticationSession(
+            accessToken: "fixture-access",
+            expiresAt: Date(timeIntervalSinceNow: 3_600),
+            refreshToken: "fixture-refresh",
+            refreshExpiresAt: Date(timeIntervalSinceNow: 86_400)
+        )
+        let badGatewayJSON = Data(#"{"error":"bad_gateway","message":"Bad gateway"}"#.utf8)
+        let badGatewayHTML = Data("<html>502 Bad Gateway</html>".utf8)
+        let gatewayTimeoutHTML = Data("<html>504 Gateway Timeout</html>".utf8)
+        let importData = Data(
+            #"{"eventNumber":109,"items":[{"wcID":23000001,"updateID":100,"circleName":"Circle","color":1,"memo":""}],"nextCursor":null}"#.utf8
+        )
+        let snapshotData = Data(#"{"eventNumber":109,"revision":4,"favorites":[]}"#.utf8)
+
+        let import502HTMLTransport = MixedSequenceTransport([
+            (502, badGatewayHTML, "text/html"),
+            (200, importData, "application/json"),
+        ])
+        let import502HTMLClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await import502HTMLTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        let page = try await import502HTMLClient.circlemsFavoriteImportPage(eventNumber: 109)
+        let import502Paths = await import502HTMLTransport.paths
+        XCTAssertEqual(page.items.count, 1)
+        XCTAssertEqual(
+            import502Paths,
+            [
+                "/api/v2/me/circlems-favorites/109",
+                "/api/v2/me/circlems-favorites/109",
+            ]
+        )
+
+        let import504Transport = MixedSequenceTransport([
+            (504, gatewayTimeoutHTML, "text/html"),
+            (200, importData, "application/json"),
+        ])
+        let import504Client = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await import504Transport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        _ = try await import504Client.circlemsFavoriteImportPage(eventNumber: 109)
+        let import504Paths = await import504Transport.paths
+        XCTAssertEqual(import504Paths.count, 2)
+
+        let importLostTransport = MixedSequenceTransport(results: [
+            .failure(URLError(.networkConnectionLost)),
+            .success((200, importData, "application/json")),
+        ])
+        let importLostClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await importLostTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        _ = try await importLostClient.circlemsFavoriteImportPage(eventNumber: 109)
+        let importLostPaths = await importLostTransport.paths
+        XCTAssertEqual(importLostPaths.count, 2)
+
+        let offlineTransport = MixedSequenceTransport(results: [
+            .failure(URLError(.notConnectedToInternet)),
+        ])
+        let offlineClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await offlineTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await offlineClient.circlemsFavoriteImportPage(eventNumber: 109)
+            XCTFail("Expected notConnectedToInternet without retry")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .notConnectedToInternet)
+        }
+        let offlinePaths = await offlineTransport.paths
+        XCTAssertEqual(offlinePaths.count, 1)
+
+        // 502 HTML followed by URLError(.networkConnectionLost) must stop at 2 total requests.
+        let snapshotCapTransport = MixedSequenceTransport(results: [
+            .success((502, badGatewayHTML, "text/html")),
+            .failure(URLError(.networkConnectionLost)),
+            .success((200, snapshotData, "application/json")),
+        ])
+        let snapshotCapClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await snapshotCapTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await snapshotCapClient.favoriteSnapshot(eventNumber: 109)
+            XCTFail("Expected URLError(.networkConnectionLost) after single retry")
+        } catch let error as URLError {
+            XCTAssertEqual(error.code, .networkConnectionLost)
+        }
+        let snapshotCapPaths = await snapshotCapTransport.paths
+        XCTAssertEqual(snapshotCapPaths, ["/api/v2/me/favorites/109", "/api/v2/me/favorites/109"])
+
+        // URLError(.networkConnectionLost) followed by 502 JSON must also stop at 2 total requests.
+        let lostThen502Transport = MixedSequenceTransport(results: [
+            .failure(URLError(.networkConnectionLost)),
+            .success((502, badGatewayJSON, "application/json")),
+            .success((200, snapshotData, "application/json")),
+        ])
+        let lostThen502Client = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await lostThen502Transport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await lostThen502Client.favoriteSnapshot(eventNumber: 109)
+            XCTFail("Expected 502 after single retry")
+        } catch CominaviServiceError.server(_, _, let status) {
+            XCTAssertEqual(status, 502)
+        }
+        let lostThen502Paths = await lostThen502Transport.paths
+        XCTAssertEqual(lostThen502Paths, ["/api/v2/me/favorites/109", "/api/v2/me/favorites/109"])
+
+        let snapshot502HTMLTransport = MixedSequenceTransport([
+            (502, badGatewayHTML, "text/html"),
+            (200, snapshotData, "application/json"),
+        ])
+        let snapshot502HTMLClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await snapshot502HTMLTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        let snapshot = try await snapshot502HTMLClient.favoriteSnapshot(eventNumber: 109)
+        let snapshot502Paths = await snapshot502HTMLTransport.paths
+        XCTAssertEqual(snapshot.revision, 4)
+        XCTAssertEqual(snapshot502Paths, ["/api/v2/me/favorites/109", "/api/v2/me/favorites/109"])
+
+        // replaceFavorites (PUT) must NOT retry on transient 502.
+        let replaceTransport = MixedSequenceTransport([
+            (502, badGatewayJSON, "application/json"),
+            (200, snapshotData, "application/json"),
+        ])
+        let replaceClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await replaceTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await replaceClient.replaceFavorites(
+                eventNumber: 109,
+                baseRevision: 4,
+                mutationID: UUID(),
+                favorites: []
+            )
+            XCTFail("Expected replaceFavorites to throw 502 without retry")
+        } catch CominaviServiceError.server(_, _, let status) {
+            XCTAssertEqual(status, 502)
+        }
+        let replacePaths = await replaceTransport.paths
+        XCTAssertEqual(replacePaths, ["/api/v2/me/favorites/109"])
+
+        let missingCredTransport = MixedSequenceTransport([
+            (404, Data(#"{"error":"provider_credential_unavailable","message":"Not linked"}"#.utf8), "application/json"),
+        ])
+        let missingCredClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await missingCredTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await missingCredClient.circlemsFavoriteImportPage(eventNumber: 109)
+            XCTFail("Expected 404 to throw without retry")
+        } catch CominaviServiceError.server(let code, _, let status) {
+            XCTAssertEqual(code, "provider_credential_unavailable")
+            XCTAssertEqual(status, 404)
+        }
+        let missingCredPaths = await missingCredTransport.paths
+        XCTAssertEqual(missingCredPaths, ["/api/v2/me/circlems-favorites/109"])
+
+        let notImplTransport = MixedSequenceTransport([
+            (501, Data(#"{"error":"not_implemented","message":"Not implemented"}"#.utf8), "application/json"),
+        ])
+        let notImplClient = try CominaviServiceClient(
+            baseURL: XCTUnwrap(URL(string: "https://cominavi.net")),
+            transport: { try await notImplTransport.respond(for: $0) },
+            sessionStore: FixedCominaviSessionStore(session: session),
+            transientReadRetryDelay: .zero
+        )
+        do {
+            _ = try await notImplClient.circlemsFavoriteImportPage(eventNumber: 109)
+            XCTFail("Expected 501 to throw without retry")
+        } catch CominaviServiceError.server(_, _, let status) {
+            XCTAssertEqual(status, 501)
+        }
+        let notImplPaths = await notImplTransport.paths
+        XCTAssertEqual(notImplPaths, ["/api/v2/me/circlems-favorites/109"])
+    }
+
     func testSynchronizesFavoritesAndReadsPublicRealtimeSnapshot() async throws {
         let transport = CominaviServiceTransportStub()
         let client = try CominaviServiceClient(

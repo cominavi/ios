@@ -156,6 +156,21 @@ protocol UserPlanStoring: Sendable {
         bookmarks: [MapBookmark],
         completedAt: Date
     ) async throws -> Int
+    func hasCirclemsFavoriteImportBaseline(eventNumber: Int) async throws -> Bool
+    func seenCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int>
+    func removedCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int>
+    func recordSeenCirclemsFavoriteIDs(
+        eventNumber: Int,
+        publicCircleIDs: Set<Int>
+    ) async throws
+    @discardableResult
+    func mergeImportedCirclemsFavorites(
+        eventNumber: Int,
+        bookmarks: [MapBookmark],
+        seenPublicCircleIDs: Set<Int>,
+        markInitialCompleted: Bool,
+        recordedAt: Date
+    ) async throws -> Int
     func followingImportState(eventNumber: Int) async throws -> FollowingImportState?
     func importedCircleSources(eventNumber: Int) async throws -> [ImportedCircleSource]
     func mergeFollowingImport(
@@ -264,6 +279,28 @@ actor SQLiteUserPlanStore: UserPlanStoring {
                 table.column("completedAt", .datetime).notNull()
             }
         }
+        migrator.registerMigration("track-seen-circlems-favorites") { database in
+            try database.create(
+                table: CirclemsFavoriteImportSeenRecord.databaseTableName
+            ) { table in
+                table.column("eventNumber", .integer).notNull()
+                table.column("publicCircleID", .integer).notNull()
+                table.primaryKey(["eventNumber", "publicCircleID"])
+            }
+            try database.create(
+                table: CirclemsFavoriteLocalRemovalRecord.databaseTableName
+            ) { table in
+                table.column("eventNumber", .integer).notNull()
+                table.column("publicCircleID", .integer).notNull()
+                table.primaryKey(["eventNumber", "publicCircleID"])
+            }
+            try database.create(
+                table: CirclemsFavoriteImportBaselineRecord.databaseTableName
+            ) { table in
+                table.column("eventNumber", .integer).primaryKey()
+                table.column("recordedAt", .datetime).notNull()
+            }
+        }
         try migrator.migrate(database)
     }
 
@@ -296,7 +333,12 @@ actor SQLiteUserPlanStore: UserPlanStoring {
 
     func upsert(_ bookmark: MapBookmark) async throws {
         try await database.write { database in
+            let previous = try BookmarkRecord.fetchOne(
+                database,
+                key: ["eventNumber": bookmark.eventNumber, "publicCircleID": bookmark.publicCircleID]
+            )?.bookmark
             try BookmarkRecord(bookmark).save(database)
+            try Self.recordCirclemsImportTracking(for: bookmark, previous: previous, in: database)
         }
         await bookmarkUpdateBroker.publish(eventNumbers: [bookmark.eventNumber])
     }
@@ -304,7 +346,12 @@ actor SQLiteUserPlanStore: UserPlanStoring {
     func upsert(_ bookmarks: [MapBookmark]) async throws {
         try await database.write { database in
             for bookmark in bookmarks {
+                let previous = try BookmarkRecord.fetchOne(
+                    database,
+                    key: ["eventNumber": bookmark.eventNumber, "publicCircleID": bookmark.publicCircleID]
+                )?.bookmark
                 try BookmarkRecord(bookmark).save(database)
+                try Self.recordCirclemsImportTracking(for: bookmark, previous: previous, in: database)
             }
         }
         await bookmarkUpdateBroker.publish(eventNumbers: Set(bookmarks.map(\.eventNumber)))
@@ -340,6 +387,16 @@ actor SQLiteUserPlanStore: UserPlanStoring {
                 .filter(Column("eventNumber") == eventNumber)
                 .filter(Column("publicCircleID") == publicCircleID)
                 .deleteAll(database)
+            if publicCircleID > 0 {
+                try CirclemsFavoriteImportSeenRecord(
+                    eventNumber: eventNumber,
+                    publicCircleID: publicCircleID
+                ).save(database)
+                try CirclemsFavoriteLocalRemovalRecord(
+                    eventNumber: eventNumber,
+                    publicCircleID: publicCircleID
+                ).save(database)
+            }
         }
         await bookmarkUpdateBroker.publish(eventNumbers: [eventNumber])
     }
@@ -411,6 +468,12 @@ actor SQLiteUserPlanStore: UserPlanStoring {
                         .filter(Column("eventNumber") == mutation.eventNumber)
                         .filter(Column("publicCircleID") == bookmark.publicCircleID)
                         .deleteAll(database)
+                    if bookmark.publicCircleID > 0 {
+                        try CirclemsFavoriteLocalRemovalRecord(
+                            eventNumber: mutation.eventNumber,
+                            publicCircleID: bookmark.publicCircleID
+                        ).save(database)
+                    }
                 case .pendingUpsert:
                     if bookmark.color.isFavorite {
                         guard let favorite = acknowledged[bookmark.publicCircleID],
@@ -582,6 +645,139 @@ actor SQLiteUserPlanStore: UserPlanStoring {
         return importedCount
     }
 
+    func hasCirclemsFavoriteImportBaseline(eventNumber: Int) async throws -> Bool {
+        try await database.read { database in
+            try CirclemsFavoriteImportBaselineRecord.fetchOne(
+                database,
+                key: eventNumber
+            ) != nil
+        }
+    }
+
+    func seenCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int> {
+        try await database.read { database in
+            let rows = try CirclemsFavoriteImportSeenRecord
+                .filter(Column("eventNumber") == eventNumber)
+                .fetchAll(database)
+            return Set(rows.map(\.publicCircleID))
+        }
+    }
+
+    func removedCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int> {
+        try await database.read { database in
+            let rows = try CirclemsFavoriteLocalRemovalRecord
+                .filter(Column("eventNumber") == eventNumber)
+                .fetchAll(database)
+            return Set(rows.map(\.publicCircleID))
+        }
+    }
+
+    func recordSeenCirclemsFavoriteIDs(
+        eventNumber: Int,
+        publicCircleIDs: Set<Int>
+    ) async throws {
+        let validIDs = publicCircleIDs.filter { $0 > 0 }
+        guard !validIDs.isEmpty else { return }
+        try await database.write { database in
+            for publicCircleID in validIDs {
+                try CirclemsFavoriteImportSeenRecord(
+                    eventNumber: eventNumber,
+                    publicCircleID: publicCircleID
+                ).save(database)
+            }
+        }
+    }
+
+    private static func recordCirclemsImportTracking(
+        for bookmark: MapBookmark,
+        previous: MapBookmark?,
+        in database: Database
+    ) throws {
+        guard bookmark.publicCircleID > 0 else { return }
+        try CirclemsFavoriteImportSeenRecord(
+            eventNumber: bookmark.eventNumber,
+            publicCircleID: bookmark.publicCircleID
+        ).save(database)
+        let downgradedFavorite = bookmark.syncState == .pendingUpsert
+            && !bookmark.color.isFavorite
+            && (previous?.color.isFavorite == true)
+        if bookmark.syncState == .pendingDelete || downgradedFavorite {
+            try CirclemsFavoriteLocalRemovalRecord(
+                eventNumber: bookmark.eventNumber,
+                publicCircleID: bookmark.publicCircleID
+            ).save(database)
+        } else if bookmark.syncState == .pendingUpsert && bookmark.color.isFavorite {
+            _ = try CirclemsFavoriteLocalRemovalRecord
+                .filter(Column("eventNumber") == bookmark.eventNumber)
+                .filter(Column("publicCircleID") == bookmark.publicCircleID)
+                .deleteAll(database)
+        }
+    }
+
+    @discardableResult
+    func mergeImportedCirclemsFavorites(
+        eventNumber: Int,
+        bookmarks: [MapBookmark],
+        seenPublicCircleIDs: Set<Int>,
+        markInitialCompleted: Bool,
+        recordedAt: Date
+    ) async throws -> Int {
+        let changedCount = try await database.write { database in
+            var changedCount = 0
+            var allSeen = seenPublicCircleIDs
+            for bookmark in bookmarks where bookmark.eventNumber == eventNumber {
+                allSeen.insert(bookmark.publicCircleID)
+                let key: [String: DatabaseValueConvertible] = [
+                    "eventNumber": eventNumber,
+                    "publicCircleID": bookmark.publicCircleID,
+                ]
+                if let existing = try BookmarkRecord.fetchOne(database, key: key)?.bookmark {
+                    if existing.color == .memoOnly,
+                       existing.syncState == .synced,
+                       bookmark.color.isFavorite
+                    {
+                        var upgraded = bookmark
+                        if !existing.memo.isEmpty {
+                            upgraded.memo = existing.memo
+                        }
+                        upgraded.syncState = .pendingUpsert
+                        try BookmarkRecord(upgraded).save(database)
+                        changedCount += 1
+                    }
+                } else {
+                    try BookmarkRecord(bookmark).save(database)
+                    changedCount += 1
+                }
+            }
+            for publicCircleID in allSeen where publicCircleID > 0 {
+                try CirclemsFavoriteImportSeenRecord(
+                    eventNumber: eventNumber,
+                    publicCircleID: publicCircleID
+                ).save(database)
+            }
+            try CirclemsFavoriteImportBaselineRecord(
+                eventNumber: eventNumber,
+                recordedAt: recordedAt
+            ).save(database)
+            if markInitialCompleted,
+               try CirclemsFavoriteImportCompletionRecord.fetchOne(
+                   database,
+                   key: eventNumber
+               ) == nil
+            {
+                try CirclemsFavoriteImportCompletionRecord(
+                    eventNumber: eventNumber,
+                    completedAt: recordedAt
+                ).insert(database)
+            }
+            return changedCount
+        }
+        if changedCount > 0 {
+            await bookmarkUpdateBroker.publish(eventNumbers: [eventNumber])
+        }
+        return changedCount
+    }
+
     func followingImportState(eventNumber: Int) async throws -> FollowingImportState? {
         try await database.read { database in
             try FollowingImportStateRecord.fetchOne(database, key: eventNumber)?.state
@@ -739,6 +935,33 @@ private struct CirclemsFavoriteImportCompletionRecord: Codable, FetchableRecord,
     let completedAt: Date
 }
 
+private struct CirclemsFavoriteImportSeenRecord: Codable, FetchableRecord,
+    PersistableRecord
+{
+    static let databaseTableName = "circlemsFavoriteImportSeen"
+
+    let eventNumber: Int
+    let publicCircleID: Int
+}
+
+private struct CirclemsFavoriteLocalRemovalRecord: Codable, FetchableRecord,
+    PersistableRecord
+{
+    static let databaseTableName = "circlemsFavoriteLocalRemoval"
+
+    let eventNumber: Int
+    let publicCircleID: Int
+}
+
+private struct CirclemsFavoriteImportBaselineRecord: Codable, FetchableRecord,
+    PersistableRecord
+{
+    static let databaseTableName = "circlemsFavoriteImportBaseline"
+
+    let eventNumber: Int
+    let recordedAt: Date
+}
+
 private struct BookmarkRecord: Codable, FetchableRecord, PersistableRecord {
     static let databaseTableName = "bookmark"
 
@@ -874,6 +1097,9 @@ actor InMemoryUserPlanStore: UserPlanStoring {
     private var followingStates: [Int: FollowingImportState] = [:]
     private var importedSources: [ImportedSourceKey: ImportedCircleSource] = [:]
     private var completedInitialCirclemsFavoriteImports: Set<Int> = []
+    private var circlemsFavoriteImportBaselines: Set<Int> = []
+    private var seenCirclemsFavoriteIDsByEvent: [Int: Set<Int>] = [:]
+    private var removedCirclemsFavoriteIDsByEvent: [Int: Set<Int>] = [:]
 
     func bookmarkUpdates(eventNumber: Int) async -> AsyncStream<UInt64> {
         await bookmarkUpdateBroker.updates(eventNumber: eventNumber)
@@ -893,15 +1119,41 @@ actor InMemoryUserPlanStore: UserPlanStoring {
     }
 
     func upsert(_ bookmark: MapBookmark) async throws {
+        let previous = storedBookmarks[bookmark.publicCircleID]
         storedBookmarks[bookmark.publicCircleID] = bookmark
+        recordCirclemsImportTracking(for: bookmark, previous: previous)
         await bookmarkUpdateBroker.publish(eventNumbers: [bookmark.eventNumber])
     }
 
     func upsert(_ bookmarks: [MapBookmark]) async throws {
         for bookmark in bookmarks {
+            let previous = storedBookmarks[bookmark.publicCircleID]
             storedBookmarks[bookmark.publicCircleID] = bookmark
+            recordCirclemsImportTracking(for: bookmark, previous: previous)
         }
         await bookmarkUpdateBroker.publish(eventNumbers: Set(bookmarks.map(\.eventNumber)))
+    }
+
+    private func recordCirclemsImportTracking(
+        for bookmark: MapBookmark,
+        previous: MapBookmark?
+    ) {
+        guard bookmark.publicCircleID > 0 else { return }
+        seenCirclemsFavoriteIDsByEvent[bookmark.eventNumber, default: []].insert(
+            bookmark.publicCircleID
+        )
+        let downgradedFavorite = bookmark.syncState == .pendingUpsert
+            && !bookmark.color.isFavorite
+            && (previous?.color.isFavorite == true)
+        if bookmark.syncState == .pendingDelete || downgradedFavorite {
+            removedCirclemsFavoriteIDsByEvent[bookmark.eventNumber, default: []].insert(
+                bookmark.publicCircleID
+            )
+        } else if bookmark.syncState == .pendingUpsert && bookmark.color.isFavorite {
+            removedCirclemsFavoriteIDsByEvent[bookmark.eventNumber]?.remove(
+                bookmark.publicCircleID
+            )
+        }
     }
 
     func allBookmarks(eventNumber: Int) async throws -> [MapBookmark] {
@@ -919,6 +1171,10 @@ actor InMemoryUserPlanStore: UserPlanStoring {
 
     func remove(eventNumber: Int, publicCircleID: Int) async throws {
         storedBookmarks[publicCircleID] = nil
+        if publicCircleID > 0 {
+            seenCirclemsFavoriteIDsByEvent[eventNumber, default: []].insert(publicCircleID)
+            removedCirclemsFavoriteIDsByEvent[eventNumber, default: []].insert(publicCircleID)
+        }
         await bookmarkUpdateBroker.publish(eventNumbers: [eventNumber])
     }
 
@@ -954,6 +1210,11 @@ actor InMemoryUserPlanStore: UserPlanStoring {
             switch bookmark.syncState {
             case .pendingDelete where acknowledged[publicCircleID] == nil:
                 storedBookmarks[publicCircleID] = nil
+                if publicCircleID > 0 {
+                    removedCirclemsFavoriteIDsByEvent[mutation.eventNumber, default: []].insert(
+                        publicCircleID
+                    )
+                }
             case .pendingUpsert:
                 if bookmark.color.isFavorite {
                     guard acknowledged[publicCircleID]?.color == bookmark.color else { continue }
@@ -1071,6 +1332,74 @@ actor InMemoryUserPlanStore: UserPlanStoring {
             await bookmarkUpdateBroker.publish(eventNumbers: [eventNumber])
         }
         return importedCount
+    }
+
+    func hasCirclemsFavoriteImportBaseline(eventNumber: Int) async throws -> Bool {
+        circlemsFavoriteImportBaselines.contains(eventNumber)
+    }
+
+    func seenCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int> {
+        seenCirclemsFavoriteIDsByEvent[eventNumber] ?? []
+    }
+
+    func removedCirclemsFavoriteIDs(eventNumber: Int) async throws -> Set<Int> {
+        removedCirclemsFavoriteIDsByEvent[eventNumber] ?? []
+    }
+
+    func recordSeenCirclemsFavoriteIDs(
+        eventNumber: Int,
+        publicCircleIDs: Set<Int>
+    ) async throws {
+        let validIDs = publicCircleIDs.filter { $0 > 0 }
+        guard !validIDs.isEmpty else { return }
+        seenCirclemsFavoriteIDsByEvent[eventNumber, default: []].formUnion(validIDs)
+    }
+
+    @discardableResult
+    func mergeImportedCirclemsFavorites(
+        eventNumber: Int,
+        bookmarks: [MapBookmark],
+        seenPublicCircleIDs: Set<Int>,
+        markInitialCompleted: Bool,
+        recordedAt: Date
+    ) async throws -> Int {
+        var changedCount = 0
+        var allSeen = seenPublicCircleIDs.filter { $0 > 0 }
+        for bookmark in bookmarks where bookmark.eventNumber == eventNumber {
+            if bookmark.publicCircleID > 0 {
+                allSeen.insert(bookmark.publicCircleID)
+            }
+            if let existing = storedBookmarks[bookmark.publicCircleID],
+               existing.eventNumber == eventNumber
+            {
+                if existing.color == .memoOnly,
+                   existing.syncState == .synced,
+                   bookmark.color.isFavorite
+                {
+                    var upgraded = bookmark
+                    if !existing.memo.isEmpty {
+                        upgraded.memo = existing.memo
+                    }
+                    upgraded.syncState = .pendingUpsert
+                    storedBookmarks[bookmark.publicCircleID] = upgraded
+                    changedCount += 1
+                }
+            } else {
+                storedBookmarks[bookmark.publicCircleID] = bookmark
+                changedCount += 1
+            }
+        }
+        if !allSeen.isEmpty {
+            seenCirclemsFavoriteIDsByEvent[eventNumber, default: []].formUnion(allSeen)
+        }
+        circlemsFavoriteImportBaselines.insert(eventNumber)
+        if markInitialCompleted {
+            completedInitialCirclemsFavoriteImports.insert(eventNumber)
+        }
+        if changedCount > 0 {
+            await bookmarkUpdateBroker.publish(eventNumbers: [eventNumber])
+        }
+        return changedCount
     }
 
     func followingImportState(eventNumber: Int) async throws -> FollowingImportState? {

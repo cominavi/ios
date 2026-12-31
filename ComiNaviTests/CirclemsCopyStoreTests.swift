@@ -195,6 +195,63 @@ final class CirclemsCopyStoreTests: XCTestCase {
         XCTAssertEqual(missingStore.lastOutcome?.kind, .failed)
         XCTAssertEqual(missingStore.lastOutcome?.reason, .circlemsConnection)
         XCTAssertEqual(missingService.syncCallCount, 1)
+
+        let offlineService = StubProfileAccountService(results: [.failure(URLError(.notConnectedToInternet))])
+        let offlineStore = CirclemsCopyStore(userID: "c", defaults: defaults, service: offlineService, retryDelay: .zero)
+        await offlineStore.copy(eventNumber: 109)
+        XCTAssertEqual(offlineStore.lastOutcome?.kind, .failed)
+        XCTAssertEqual(offlineStore.lastOutcome?.reason, .offline)
+        XCTAssertEqual(offlineService.syncCallCount, 1)
+    }
+
+    func testCopyRetriesOnceOnHTTP500AndNetworkConnectionLost() async throws {
+        let suite = "circlems-copy-retry-500-lost-\(UUID())"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let expected = CirclemsFavoriteSyncResult(
+            eventNumber: 109,
+            revision: 1,
+            favoriteCount: 1,
+            addedCount: 1,
+            updatedCount: 0,
+            unchangedCount: 0,
+            skippedMemoOnlyCount: 0
+        )
+        let service500 = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "internal_error", message: "boom", status: 500)),
+            .success(expected),
+        ])
+        let store500 = CirclemsCopyStore(userID: "a", defaults: defaults, service: service500, retryDelay: .zero)
+        await store500.copy(eventNumber: 109)
+        XCTAssertEqual(store500.lastOutcome?.kind, .copied)
+        XCTAssertEqual(service500.syncCallCount, 2)
+
+        let serviceLost = StubProfileAccountService(results: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(expected),
+        ])
+        let storeLost = CirclemsCopyStore(userID: "b", defaults: defaults, service: serviceLost, retryDelay: .zero)
+        await storeLost.copy(eventNumber: 109)
+        XCTAssertEqual(storeLost.lastOutcome?.kind, .copied)
+        XCTAssertEqual(serviceLost.syncCallCount, 2)
+
+        let service504 = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "gateway_timeout", message: "timeout", status: 504)),
+            .success(expected),
+        ])
+        let store504 = CirclemsCopyStore(userID: "c", defaults: defaults, service: service504, retryDelay: .zero)
+        await store504.copy(eventNumber: 109)
+        XCTAssertEqual(store504.lastOutcome?.kind, .copied)
+        XCTAssertEqual(service504.syncCallCount, 2)
+
+        let service501 = StubProfileAccountService(results: [
+            .failure(CominaviServiceError.server(code: "not_implemented", message: "no", status: 501)),
+        ])
+        let store501 = CirclemsCopyStore(userID: "d", defaults: defaults, service: service501, retryDelay: .zero)
+        await store501.copy(eventNumber: 109)
+        XCTAssertEqual(store501.lastOutcome?.kind, .failed)
+        XCTAssertEqual(service501.syncCallCount, 1)
     }
 }
 

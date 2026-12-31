@@ -876,7 +876,10 @@ actor CominaviServiceClient:
             },
             isUnauthorized: { output in
                 if case .unauthorized = output { true } else { false }
-            }
+            },
+            validatesErrorResponses: true,
+            preservesRetryableStatus: true,
+            retriesTransientReadFailures: true
         )
         switch output {
         case .ok(let response):
@@ -1025,7 +1028,10 @@ actor CominaviServiceClient:
             },
             isUnauthorized: { output in
                 if case .unauthorized = output { true } else { false }
-            }
+            },
+            validatesErrorResponses: true,
+            preservesRetryableStatus: true,
+            retriesTransientReadFailures: true
         )
         let payload: Operations.ListCirclemsFavoriteImport.Output.Ok.Body.JsonPayload
         switch output {
