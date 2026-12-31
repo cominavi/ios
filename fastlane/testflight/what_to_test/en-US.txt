@@ -1,5 +1,7 @@
 What changed
 
+• Favorites: newly added favorites on Circle.ms now import into ComiNavi automatically, and Copy Now on the Circle.ms page also brings in any missing Circle.ms favorites.
+• Reliability: automatically retries Circle.ms favorite imports and favorite sync reads once after a temporary connection or server error.
 • Explore: faster initial loading and keyword search on large catalogs.
 • Search: paste booth addresses in full WebCatalog or X formats (such as 東地区 “ア”ブロック－12a or C109 3日目(木) 東7 A-23ab) in Explore and Map.
 • Reliability: automatically retries map event layer, catalog list, and profile refreshes once after a temporary server error.
