@@ -876,6 +876,17 @@ actor CominaviServiceClient:
             },
             isUnauthorized: { output in
                 if case .unauthorized = output { true } else { false }
+            },
+            retriesTransientReadFailures: true,
+            isTransientOutput: { output in
+                switch output {
+                case .internalServerError, .badGateway, .serviceUnavailable:
+                    return true
+                case .undocumented(let statusCode, _):
+                    return statusCode == 504
+                default:
+                    return false
+                }
             }
         )
         switch output {
@@ -1025,6 +1036,17 @@ actor CominaviServiceClient:
             },
             isUnauthorized: { output in
                 if case .unauthorized = output { true } else { false }
+            },
+            retriesTransientReadFailures: true,
+            isTransientOutput: { output in
+                switch output {
+                case .internalServerError, .badGateway, .serviceUnavailable:
+                    return true
+                case .undocumented(let statusCode, _):
+                    return statusCode == 504
+                default:
+                    return false
+                }
             }
         )
         let payload: Operations.ListCirclemsFavoriteImport.Output.Ok.Body.JsonPayload
@@ -4055,12 +4077,14 @@ actor CominaviServiceClient:
         validatesErrorResponses: Bool = false,
         preservesRetryableStatus: Bool = false,
         retriesTransientReadFailures: Bool = false,
+        isTransientOutput: (@Sendable (Output) -> Bool)? = nil,
         timeoutInterval: TimeInterval = 30
     ) async throws -> Output {
         var currentSession = try await serviceSession()
         let accountID = accountID ?? currentSession.user?.id ?? boundPublicUserID
         try requireAccount(accountID, of: currentSession)
         var output: Output
+        var shouldRetryTransientOutput = false
         do {
             output = try await performGeneratedOperation {
                 try await operation(generatedClient(
@@ -4070,11 +4094,30 @@ actor CominaviServiceClient:
                     timeoutInterval: timeoutInterval
                 ))
             }
+            shouldRetryTransientOutput =
+                retriesTransientReadFailures
+                && (isTransientOutput?(output) == true)
+                && !Task.isCancelled
         } catch {
             guard retriesTransientReadFailures,
                   Self.isTransientReadFailure(error),
                   !Task.isCancelled
             else { throw error }
+            try await Task.sleep(for: transientReadRetryDelay)
+            try Task.checkCancellation()
+            currentSession = try await serviceSession()
+            try requireAccount(accountID, of: currentSession)
+            output = try await performGeneratedOperation {
+                try await operation(generatedClient(
+                    retry: true,
+                    accessToken: currentSession.accessToken,
+                    validatesErrorResponses: validatesErrorResponses,
+                    preservesRetryableStatus: preservesRetryableStatus,
+                    timeoutInterval: timeoutInterval
+                ))
+            }
+        }
+        if shouldRetryTransientOutput {
             try await Task.sleep(for: transientReadRetryDelay)
             try Task.checkCancellation()
             currentSession = try await serviceSession()

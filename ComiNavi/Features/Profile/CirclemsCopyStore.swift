@@ -85,10 +85,15 @@ final class CirclemsCopyStore {
 
     /// Copies now. Local favorite changes are sent to ComiNavi first, so
     /// Circle.ms receives this device's latest edits.
-    func copy(dataSource: CirclemsDataSource) async {
+    func copy(
+        dataSource: CirclemsDataSource,
+        importingMissingFromCirclems: Bool = false
+    ) async {
         guard let eventNumber = dataSource.loadedComiketNumber else { return }
         await copy(eventNumber: eventNumber) {
-            try await dataSource.bookmarkSyncCoordinator?.sync()
+            try await dataSource.bookmarkSyncCoordinator?.sync(
+                importingMissingCirclemsFavorites: importingMissingFromCirclems
+            )
         }
     }
 
@@ -150,9 +155,9 @@ final class CirclemsCopyStore {
 
     static func isTransientSyncFailure(_ error: Error) -> Bool {
         if case CominaviServiceError.server(_, _, let status) = error {
-            return (502...504).contains(status)
+            return (500...504).contains(status) && status != 501
         }
-        return false
+        return (error as? URLError)?.code == .networkConnectionLost
     }
 
     /// Copies when automatic copying is on and the last attempt is old enough.

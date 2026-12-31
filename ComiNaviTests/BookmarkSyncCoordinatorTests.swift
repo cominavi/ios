@@ -40,6 +40,188 @@ final class BookmarkSyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(importedPages, 1)
     }
 
+    func testAutomaticDeltaImportFetchesNewCirclemsFavoritesWithoutResurrectingLocalRemovals() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("circlems-delta-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let path = directory.appendingPathComponent("user-plan.sqlite").path
+        let firstStore = try SQLiteUserPlanStore(path: path)
+        let service = IdempotentFavoriteService(initialRevision: 0)
+        let circlemsImport = MutableCirclemsFavoriteImportStub(items: [
+            CirclemsFavoriteImportItem(
+                wcID: 9_902,
+                updateID: 9_902,
+                circleName: "Initial Circle",
+                color: BookmarkColor.green.rawValue,
+                memo: "first"
+            ),
+        ])
+        let firstCoordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: firstStore,
+            serviceFavoriteSync: service,
+            circlemsImport: circlemsImport,
+            minimumAutomaticCirclemsImportInterval: .zero
+        )
+        try await firstCoordinator.sync()
+        let firstStored = try await firstStore.bookmark(eventNumber: 108, publicCircleID: 9_902)
+        XCTAssertEqual(firstStored?.color, .green)
+
+        // User un-stars 9_902 locally in ComiNavi and removes it from canonical snapshot.
+        try await firstStore.remove(eventNumber: 108, publicCircleID: 9_902)
+        await service.setFavorites([])
+
+        // Relaunch SQLite store; WebCatalog still has 9_902 plus a brand-new favorite 9_903.
+        await circlemsImport.setItems([
+            CirclemsFavoriteImportItem(
+                wcID: 9_902,
+                updateID: 9_902,
+                circleName: "Initial Circle",
+                color: BookmarkColor.green.rawValue,
+                memo: "first"
+            ),
+            CirclemsFavoriteImportItem(
+                wcID: 9_903,
+                updateID: 9_903,
+                circleName: "New WebCatalog Circle",
+                color: BookmarkColor.orange.rawValue,
+                memo: "added on web"
+            ),
+        ])
+        let relaunchedStore = try SQLiteUserPlanStore(path: path)
+        let relaunchedCoordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: relaunchedStore,
+            serviceFavoriteSync: service,
+            circlemsImport: circlemsImport,
+            minimumAutomaticCirclemsImportInterval: .zero
+        )
+        try await relaunchedCoordinator.sync()
+
+        let removed = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 9_902)
+        let newlyImported = try await relaunchedStore.bookmark(eventNumber: 108, publicCircleID: 9_903)
+        let snapshot = await service.currentSnapshot()
+        XCTAssertNil(removed)
+        XCTAssertEqual(newlyImported?.color, .orange)
+        XCTAssertEqual(newlyImported?.memo, "added on web")
+        XCTAssertEqual(newlyImported?.syncState, .synced)
+        XCTAssertEqual(snapshot.favorites.map(\.publicCircleID), [9_903])
+    }
+
+    func testExplicitImportBringsMissingCirclemsFavoritesAndRespectsLocalEdits() async throws {
+        let localStore = InMemoryUserPlanStore()
+        // Mark initial import completed and canonicalRevision > 0 to simulate an existing user.
+        _ = try await localStore.completeInitialCirclemsFavoriteImport(
+            eventNumber: 108,
+            bookmarks: [],
+            completedAt: Date()
+        )
+        try await localStore.upsert([
+            fixtureBookmark(publicCircleID: 9_902, color: .red),
+            fixtureBookmark(publicCircleID: 9_903, color: .memoOnly),
+        ])
+        // Mark 9_903 as synced memo-only.
+        if var memo = try await localStore.bookmark(eventNumber: 108, publicCircleID: 9_903) {
+            memo.memo = "keep local note"
+            memo.syncState = .synced
+            try await localStore.upsert(memo)
+        }
+
+        let service = IdempotentFavoriteService(initialRevision: 3)
+        let circlemsImport = MutableCirclemsFavoriteImportStub(items: [
+            CirclemsFavoriteImportItem(wcID: 9_902, updateID: 9_902, circleName: "Existing", color: BookmarkColor.green.rawValue, memo: "web"),
+            CirclemsFavoriteImportItem(wcID: 9_903, updateID: 9_903, circleName: "Memo Upgrade", color: BookmarkColor.yellow.rawValue, memo: ""),
+            CirclemsFavoriteImportItem(wcID: 104, updateID: 104, circleName: "Pending Delete", color: BookmarkColor.purple.rawValue, memo: "del"),
+            CirclemsFavoriteImportItem(wcID: 102, updateID: 102, circleName: "Missing", color: BookmarkColor.cyan.rawValue, memo: "new"),
+        ])
+        let coordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: localStore,
+            serviceFavoriteSync: service,
+            circlemsImport: circlemsImport,
+            minimumAutomaticCirclemsImportInterval: .seconds(300)
+        )
+
+        // First automatic sync seeds the upgrade baseline without importing missing favorites.
+        try await coordinator.sync()
+        let baselineMissing = try await localStore.bookmark(eventNumber: 108, publicCircleID: 102)
+        XCTAssertNil(baselineMissing)
+        let countAfterBaseline = await circlemsImport.requestCount()
+        XCTAssertEqual(countAfterBaseline, 1)
+
+        // Subsequent automatic sync inside 300s is throttled.
+        try await coordinator.sync()
+        let countAfterThrottled = await circlemsImport.requestCount()
+        XCTAssertEqual(countAfterThrottled, 1)
+
+        // Queue an unsent pending deletion right before explicit import.
+        var deleting = fixtureBookmark(publicCircleID: 104, color: .blue)
+        deleting.syncState = .pendingDelete
+        try await localStore.upsert(deleting)
+
+        // Explicit import bypasses the interval, adds 102, upgrades memo-only 9_903 keeping note,
+        // preserves existing favorite color on 9_902, and does not resurrect unsent pendingDelete 104.
+        try await coordinator.sync(importingMissingCirclemsFavorites: true)
+        let countAfterExplicit = await circlemsImport.requestCount()
+        XCTAssertEqual(countAfterExplicit, 2)
+        let existingFavorite = try await localStore.bookmark(eventNumber: 108, publicCircleID: 9_902)
+        XCTAssertEqual(existingFavorite?.color, .red)
+        let upgraded = try await localStore.bookmark(eventNumber: 108, publicCircleID: 9_903)
+        XCTAssertEqual(upgraded?.color, .yellow)
+        XCTAssertEqual(upgraded?.memo, "keep local note")
+        XCTAssertEqual(upgraded?.syncState, .synced)
+        let pendingDeleted = try await localStore.bookmark(eventNumber: 108, publicCircleID: 104)
+        XCTAssertNil(pendingDeleted)
+        let imported = try await localStore.bookmark(eventNumber: 108, publicCircleID: 102)
+        XCTAssertEqual(imported?.color, .cyan)
+        XCTAssertEqual(imported?.syncState, .synced)
+    }
+
+    func testExplicitImportQueuedDuringAutomaticSyncRunsTrailingExplicitPass() async throws {
+        let localStore = InMemoryUserPlanStore()
+        _ = try await localStore.completeInitialCirclemsFavoriteImport(
+            eventNumber: 108,
+            bookmarks: [],
+            completedAt: Date()
+        )
+        let serviceSync = BlockingCominaviFavoriteSync()
+        let circlemsImport = MutableCirclemsFavoriteImportStub(items: [
+            CirclemsFavoriteImportItem(wcID: 9_902, updateID: 9_902, circleName: "Web", color: BookmarkColor.green.rawValue, memo: "web"),
+        ])
+        let coordinator = BookmarkSyncCoordinator(
+            eventID: 3_248,
+            eventNumber: 108,
+            catalog: FixtureMapCatalog(),
+            localStore: localStore,
+            serviceFavoriteSync: serviceSync,
+            circlemsImport: circlemsImport,
+            minimumAutomaticCirclemsImportInterval: .seconds(300)
+        )
+
+        let autoTask = Task { try await coordinator.sync() }
+        await serviceSync.waitUntilFirstFetchStarts()
+        let explicitTask = Task { try await coordinator.sync(importingMissingCirclemsFavorites: true) }
+        await waitUntil {
+            await coordinator.syncQueueSnapshot().requested == 2
+        }
+        await serviceSync.releaseFirstFetch()
+        try await autoTask.value
+        try await explicitTask.value
+
+        let requests = await circlemsImport.requestCount()
+        let imported = try await localStore.bookmark(eventNumber: 108, publicCircleID: 9_902)
+        XCTAssertEqual(requests, 2)
+        XCTAssertEqual(imported?.color, .green)
+        XCTAssertEqual(imported?.syncState, .synced)
+    }
+
     func testCirclemsMemoOnlyRowsRemainNotesInsteadOfGrayFavorites() async throws {
         let localStore = InMemoryUserPlanStore()
         let service = IdempotentFavoriteService(initialRevision: 0)
@@ -581,7 +763,43 @@ private actor IdempotentFavoriteService: CominaviFavoriteSyncing {
     func operationLog() -> [String] { operations }
     func commitCount() -> Int { commits }
     func currentSnapshot() -> CominaviFavoriteSnapshot { snapshot }
+    func setFavorites(_ favorites: [CominaviFavorite]) {
+        snapshot = CominaviFavoriteSnapshot(
+            eventNumber: snapshot.eventNumber,
+            revision: snapshot.revision + 1,
+            favorites: favorites
+        )
+    }
     func resetOperationLog() { operations = [] }
+}
+
+private actor MutableCirclemsFavoriteImportStub: CirclemsFavoriteImportServicing {
+    private var items: [CirclemsFavoriteImportItem]
+    private var requests = 0
+
+    init(items: [CirclemsFavoriteImportItem]) {
+        self.items = items
+    }
+
+    func setItems(_ items: [CirclemsFavoriteImportItem]) {
+        self.items = items
+    }
+
+    func circlemsFavoriteImportPage(
+        eventNumber: Int,
+        cursor: String?
+    ) async throws -> CirclemsFavoriteImportPage {
+        XCTAssertEqual(eventNumber, 108)
+        XCTAssertNil(cursor)
+        requests += 1
+        return CirclemsFavoriteImportPage(
+            eventNumber: eventNumber,
+            items: items,
+            nextCursor: nil
+        )
+    }
+
+    func requestCount() -> Int { requests }
 }
 
 private actor CirclemsFavoriteImportStub: CirclemsFavoriteImportServicing {
